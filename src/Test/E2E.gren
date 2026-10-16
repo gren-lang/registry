@@ -4,12 +4,16 @@ import Crypto
 import Sqlite
 import Dict
 import Expect
+import FileSystem
+import FileSystem.Path exposing (Path)
 import HttpClient
 import Task
 import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test)
 import Test.E2E.Helper exposing (get, expectBadStatus)
 import Test.E2E.Route.Session
+import Test.E2E.Route.Package
 import Test.E2E.Route.PublishingIdentity
+import Test.E2E.Package
 import Test.E2E.Postmark
 import Test.E2E.PublishingIdentity
 import Test.E2E.Session
@@ -19,9 +23,11 @@ import Test.E2E.User
 tests :
     { httpPerm : HttpClient.Permission
     , db : Sqlite.Database
+    , fsPerm : FileSystem.Permission
+    , packagesDirectory : Path
     }
     -> Array Test
-tests { httpPerm, db } =
+tests { httpPerm, db, fsPerm, packagesDirectory } =
     let
         postmark =
             -- https://postmarkapp.com/support/article/1213-best-practices-for-testing-your-emails-through-postmark
@@ -36,6 +42,15 @@ tests { httpPerm, db } =
 
             [ describe "Session route tests" (Test.E2E.Route.Session.tests db httpPerm secureContext)
             , describe "PublishingIdentity route tests" (Test.E2E.Route.PublishingIdentity.tests db httpPerm secureContext)
+            , describe "Package route tests"
+                ( Test.E2E.Route.Package.tests
+                    { db = db
+                    , httpPerm = httpPerm
+                    , secureContext = secureContext
+                    , fsPerm = fsPerm
+                    , packagesDirectory = packagesDirectory
+                    }
+                )
             , describe "Home route tests"
                 -- There is no Home route yet
                 [ awaitError "GET /" (get httpPerm "/") <| \response ->
@@ -49,5 +64,6 @@ tests { httpPerm, db } =
             , describe "User module tests" (Test.E2E.User.tests db)
             , describe "Postmark module tests" (Test.E2E.Postmark.tests postmark)
             , describe "PublishingIdentity module tests" (Test.E2E.PublishingIdentity.tests db)
+            , describe "Package module tests" (Test.E2E.Package.tests db)
             ]
     ]

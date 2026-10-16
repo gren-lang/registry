@@ -4,3 +4,5 @@ db/*.db*
 dist/*
 log/*
 node_modules
+packages/
+packages-test/

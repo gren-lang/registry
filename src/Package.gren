@@ -1,0 +1,139 @@
+module Package exposing
+    ( Package
+    , createVersion
+    , removeVersion
+    )
+
+import PublishingIdentity exposing (PublishingIdentity)
+import SemanticVersion exposing (SemanticVersion)
+import Sqlite
+import Sqlite.Decode as Decode
+import Sqlite.Encode as Encode
+import Task exposing (Task)
+import Time
+
+
+type alias Package =
+    { id : Int
+    , publishingIdentityId : Int
+    , name : String
+    }
+
+
+{-| Record a new version of a package under the given publishing identity.
+
+Creates the package if this is the first version.
+-}
+createVersion :
+    Sqlite.Database
+    ->
+        { identity : PublishingIdentity
+        , name : String
+        , version : SemanticVersion
+        , hash : String
+        , size : Int
+        }
+    -> Task Sqlite.Error Package
+createVersion db { identity, name, version, hash, size } =
+    let
+        insertPackage =
+            Sqlite.execute db
+                { statement =
+                    """
+                    INSERT OR IGNORE INTO package (publishing_identity_id, name)
+                    VALUES (:publishing_identity_id, :name)
+                    """
+                , parameters =
+                    [ Encode.int "publishing_identity_id" identity.id
+                    , Encode.string "name" name
+                    ]
+                }
+
+        getPackageId =
+            Sqlite.getOne db
+                { query =
+                    """
+                    SELECT id FROM package
+                    WHERE publishing_identity_id = :publishing_identity_id
+                    AND name = :name
+                    """
+                , parameters =
+                    [ Encode.int "publishing_identity_id" identity.id
+                    , Encode.string "name" name
+                    ]
+                , rowDecoder = Decode.int "id" Decode.succeed
+                }
+
+        insertVersion packageId now =
+            Sqlite.execute db
+                { statement =
+                    """
+                    INSERT INTO package_version
+                        ( package_id
+                        , major_version
+                        , minor_version
+                        , patch_version
+                        , hash
+                        , size
+                        , created
+                        )
+                    VALUES
+                        ( :package_id
+                        , :major_version
+                        , :minor_version
+                        , :patch_version
+                        , :hash
+                        , :size
+                        , :created
+                        )
+                    """
+                , parameters =
+                    [ Encode.int "package_id" packageId
+                    , Encode.int "major_version" version.major
+                    , Encode.int "minor_version" version.minor
+                    , Encode.int "patch_version" version.patch
+                    , Encode.string "hash" hash
+                    , Encode.int "size" size
+                    , Encode.time "created" now
+                    ]
+                }
+    in
+    Sqlite.inTransaction db <|
+        Task.await Time.now <| \now ->
+        Task.await insertPackage <| \_ ->
+        Task.await getPackageId <| \packageId ->
+            insertVersion packageId now
+                |> Task.map
+                    (\_ ->
+                        { id = packageId
+                        , publishingIdentityId = identity.id
+                        , name = name
+                        }
+                    )
+
+
+{-| Remove a version record.
+
+The package row is kept even if this was its only version.
+
+This function is good for cleaning up if there's a failure 
+e.g. during a version upload request.
+-}
+removeVersion :
+    Sqlite.Database
+    -> { package : Package, version : SemanticVersion }
+    -> Task Sqlite.Error {}
+removeVersion db { package, version } =
+    Sqlite.execute db
+        { statement =
+            """
+            DELETE FROM package_version
+            WHERE package_id = :package_id
+            AND version = :version
+            """
+        , parameters =
+            [ Encode.int "package_id" package.id
+            , Encode.string "version" (SemanticVersion.toString version)
+            ]
+        }
+        |> Task.map (\_ -> {})
