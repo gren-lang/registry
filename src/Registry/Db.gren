@@ -82,7 +82,6 @@ migrate db =
             name TEXT NOT NULL,
 
             -- Where the package source lives, e.g. https://github.com/gren-lang/core.git
-            -- TODO: Allowed to be null - is that ok? (I think yes)
             -- TODO: If/how to handle source links when multiple packages in the same repo.
             url TEXT,
 
