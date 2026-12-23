@@ -29,15 +29,26 @@ main =
 
                         Nothing ->
                             Task.fail (Sqlite.GenericError "REGISTRY_DB_PATH environment variable is not set")
+
+                getPackagesDirectory =
+                    when Dict.get "REGISTRY_PACKAGES_PATH" envVars is
+                        Just path ->
+                            Task.succeed (Path.fromPosixString path)
+
+                        Nothing ->
+                            Task.fail "REGISTRY_PACKAGES_PATH environment variable is not set"
             in
             Effectful.run env <|
                 Effectful.concat
                     [ Effectful.wrap <| Test.describe "Unit tests" Test.Unit.tests
                     , await "Init DB for E2E tests" openDb <| \db ->
                       await "Run migrations for E2E tests" (Db.migrate db) <| \_ ->
+                      await "Get packages directory for E2E tests" getPackagesDirectory <| \packagesDirectory ->
                         Effectful.describe "E2E tests" <|
                             Test.E2E.tests
                                 { httpPerm = httpPerm
                                 , db = db
+                                , fsPerm = fsPerm
+                                , packagesDirectory = packagesDirectory
                                 }
                     ]

@@ -1,0 +1,345 @@
+module Route.Package exposing
+    ( publish
+    )
+
+
+import Bytes exposing (Bytes)
+import Compiler.PackageName as PackageName exposing (PackageName)
+import Crypto
+import FileSystem
+import FileSystem.Path as Path exposing (Path)
+import Json.Encode
+import Log
+import Package exposing (Package)
+import PublishingIdentity exposing (PublishingIdentity)
+import Route exposing (Response)
+import Route.Error
+import SemanticVersion exposing (SemanticVersion)
+import Sqlite
+import Task exposing (Task)
+import User exposing (User)
+
+
+type Error
+    = NotAMember
+    | VersionExists
+    | DbError Sqlite.Error
+    | WriteError FileSystem.Error
+
+
+type alias Config =
+    { db : Sqlite.Database
+    , fsPermission : FileSystem.Permission
+    , secureContext : Crypto.SecureContext
+    , packagesDirectory : Path
+    , user : User
+    , name : String
+    , version : String
+    , body : Bytes
+    , response : Response
+    }
+
+
+type alias Target =
+    { packagesDirectory : Path
+    , packageName : PackageName
+    , version : SemanticVersion
+    }
+
+
+-- ENDPOINTS
+
+
+{-| POST to publish a new package version.
+
+`Config.name` is a full package name in `author/name` form,
+as defined by Compiler.PackageName in `gren-lang/compiler-common`.
+
+`Config.version` is a semantic version string (e.g. "1.2.3"),
+as defined by `SemanticVersion` in `gren-lang/comiler-common`.
+
+`Config.body` is the package bundle.
+It will be stored on disk at
+`<REGISTRY_PACKAGES_PATH>/<author>/<name>/<version>.pkg.gz`.
+
+The authenticated `user` must be a member of the publishing identity that
+owns the author part of the name.
+-}
+publish : Config -> Task Never Response
+publish config =
+    when
+        { packageName = PackageName.fromString config.name
+        , version = SemanticVersion.fromString config.version
+        }
+    is
+        { packageName = Nothing } ->
+            Route.Error.invalidRequestData config.response
+                ("Invalid package name: '"
+                    ++ config.name
+                    ++ "'. Expected author/name."
+                )
+
+        { version = Nothing } ->
+            Route.Error.invalidRequestData config.response
+                ("Invalid version: '"
+                    ++ config.version
+                    ++ "'. Use three dot-separated numbers, e.g. 1.2.3"
+                )
+
+        { packageName = Just packageName, version = Just version } ->
+            let
+                target =
+                    { packagesDirectory = config.packagesDirectory
+                    , packageName = packageName
+                    , version = version
+                    }
+            in
+            -- Don't try to read body until everything else is validated.
+            if Bytes.isEmpty config.body then
+                Route.Error.invalidRequestData config.response
+                    "Request body must contain the package bundle."
+
+            else
+                publishVersion config target
+                    |> Task.map (\_ -> publishSuccess config target)
+                    |> Task.onError (publishFailed config target)
+
+
+-- ACTIONS
+
+
+publishVersion : Config -> Target -> Task Error Package
+publishVersion config target =
+    let
+        getIdentity =
+            PublishingIdentity.get config.db
+                { userId = config.user.id
+                , name = PackageName.author target.packageName
+                }
+                |> Task.mapError
+                    (\error ->
+                        when error is
+                            Sqlite.NoResultsError ->
+                                NotAMember
+
+                            e ->
+                                DbError e
+                    )
+
+        hashBody =
+            Crypto.digest config.secureContext Crypto.Sha256 config.body
+                |> Task.map (Bytes.toHexString { padding = False })
+    in
+    getIdentity
+        |> Task.andThen
+            (\identity ->
+                Task.await hashBody <| \hash ->
+                Task.await (Crypto.randomUuidV4 config.secureContext) <| \tempName ->
+                    storeVersion config 
+                        { target = target 
+                        , identity = identity
+                        , hash = hash
+                        , tempName = tempName 
+                        }
+            )
+
+
+{-| Store bundle on disk and write the version row to db.
+-}
+storeVersion :
+    Config ->
+    { target : Target
+    , identity : PublishingIdentity
+    , hash : String
+    , tempName : String 
+    } -> 
+    Task Error Package
+storeVersion config { target, identity , hash, tempName } =
+    let
+        directory =
+            bundleDirectory target identity
+
+        tempPath =
+            tempBundlePath directory tempName
+
+        writeTempBundle =
+            FileSystem.makeDirectory config.fsPermission { recursive = True } directory
+                |> Task.andThen
+                    (\_ ->
+                        FileSystem.writeFile config.fsPermission
+                            config.body
+                            tempPath
+                    )
+                |> Task.mapError WriteError
+
+        createVersion =
+            Package.createVersion config.db
+                { identity = identity
+                , name = PackageName.name target.packageName
+                , version = target.version
+                , hash = hash
+                , size = Bytes.length config.body
+                }
+                |> Task.mapError
+                    (\error ->
+                        when error is
+                            Sqlite.UniqueConstraintError _ ->
+                                VersionExists
+
+                            e ->
+                                DbError e
+                    )
+
+        moveIntoPlace =
+            tempPath
+                |> FileSystem.move config.fsPermission (bundlePath directory target)
+                |> Task.mapError WriteError
+
+        -- Clean-up tasks ignore their own errors
+        -- so they can pass through the original error.
+
+        removeTempBundle =
+            FileSystem.remove config.fsPermission { recursive = False } tempPath
+                |> Task.map (\_ -> {})
+                |> Task.mapError (\_ -> {})
+
+        removeVersion package =
+            Package.removeVersion config.db
+                { package = package
+                , version = target.version
+                }
+                |> Task.mapError (\_ -> {})
+    in
+    writeTempBundle
+        |> Task.andThen
+            (\_ ->
+                createVersion
+                    |> Task.onError (cleanup removeTempBundle)
+            )
+        |> Task.andThen
+            (\package ->
+                moveIntoPlace
+                    |> Task.map (\_ -> package)
+                    |> Task.onError
+                        (cleanup
+                            (removeVersion package
+                                |> Task.andThen (\_ -> removeTempBundle)
+                            )
+                        )
+            )
+
+
+-- RESPONSES
+
+
+publishSuccess : Config -> Target -> Response
+publishSuccess config target =
+    let
+        responseJson =
+            Json.Encode.object
+                [ { key = "name"
+                  , value = Json.Encode.string (PackageName.toString target.packageName)
+                  }
+                , { key = "version"
+                  , value = Json.Encode.string (SemanticVersion.toString target.version)
+                  }
+                ]
+    in
+    config.response
+        |> Route.setHeader "Content-Type" "application/json"
+        |> Route.setBody (Json.Encode.encode 0 responseJson)
+
+
+publishFailed : Config -> Target -> Error -> Task x Response
+publishFailed config target error =
+    when error is
+        NotAMember ->
+            config.response
+                |> Route.setStatus 403
+                |> setErrorMessage
+                    ("You do not have permission to publish packages for '"
+                        ++ PackageName.author target.packageName
+                        ++ "'."
+                    )
+                |> Task.succeed
+
+        VersionExists ->
+            config.response
+                |> Route.setStatus 409
+                |> setErrorMessage
+                    (PackageName.toString target.packageName
+                        ++ " version "
+                        ++ SemanticVersion.toString target.version
+                        ++ " is already published."
+                    )
+                |> Task.succeed
+
+        DbError e ->
+            let
+                errorMsg =
+                    "Database error publishing package: " ++
+                    -- TODO: probably only want to expose this locally?
+                    Sqlite.errorToString e
+            in
+            config.response
+                |> Route.log (Log.Error errorMsg)
+                |> Route.setStatus 500
+                |> setErrorMessage "Database error"
+                |> Task.succeed
+
+        WriteError e ->
+            let
+                errorMsg =
+                    "Failed to store package bundle: " ++
+                    -- TODO: probably only want to expose this locally?
+                    FileSystem.errorToString e
+            in
+            config.response
+                |> Route.log (Log.Error errorMsg)
+                |> Route.setStatus 500
+                |> setErrorMessage "Failed to store package"
+                |> Task.succeed
+
+
+-- HELPERS
+
+
+{-| Run a clean-up task then fail with the original error.
+-}
+cleanup : Task {} {} -> error -> Task error a
+cleanup cleanupTask error =
+    cleanupTask
+        |> Task.onError (\_ -> Task.succeed {})
+        |> Task.andThen (\_ -> Task.fail error)
+
+
+bundleDirectory : Target -> PublishingIdentity -> Path
+bundleDirectory target identity =
+    target.packagesDirectory
+        |> Path.appendPosixString identity.name
+        |> Path.appendPosixString (PackageName.name target.packageName)
+
+
+bundlePath : Path -> Target -> Path
+bundlePath directory target =
+    directory
+        |> Path.appendPosixString
+            (SemanticVersion.toString target.version ++ ".pkg.gz")
+
+
+tempBundlePath : Path -> String -> Path
+tempBundlePath directory tempName =
+    directory
+        |> Path.appendPosixString (tempName ++ ".tmp")
+
+
+setErrorMessage : String -> Response -> Response
+setErrorMessage message response =
+    let
+        body =
+            Json.Encode.object
+                [ { key = "message", value = Json.Encode.string message } ]
+    in
+    response
+        |> Route.setHeader "Content-Type" "application/json"
+        |> Route.setBody (Json.Encode.encode 0 body)

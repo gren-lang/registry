@@ -7,6 +7,7 @@ module Test.E2E.Helper exposing
     , post
     , postWithJson
     , authenticatedPostWithJson
+    , authenticatedPostWithBytes
     )
 
 
@@ -56,30 +57,49 @@ postWithJson httpPerm path json =
         |> HttpClient.send httpPerm
 
 
-authenticatedPostWithJson : 
-    HttpClient.Permission 
-    -> String 
-    -> Maybe String 
-    -> Json.Encode.Value 
+authenticatedPostWithJson :
+    HttpClient.Permission
+    -> String
+    -> Maybe String
+    -> Json.Encode.Value
     -> Task HttpClient.Error (HttpClient.Response Bytes)
 authenticatedPostWithJson httpPerm path maybeToken json =
-    let
-        withAuth request =
-            when maybeToken is
-                Just token ->
-                    request
-                        |> HttpClient.withHeader 
-                            "Authorization" ("Bearer " ++ token)
-
-                Nothing ->
-                    request
-    in
     url path
         |> HttpClient.post
         |> HttpClient.expectBytes
         |> HttpClient.withJsonBody json
-        |> withAuth
+        |> withAuth maybeToken
         |> HttpClient.send httpPerm
+
+
+authenticatedPostWithBytes :
+    HttpClient.Permission
+    -> String
+    -> Maybe String
+    -> Bytes
+    -> Task HttpClient.Error (HttpClient.Response Bytes)
+authenticatedPostWithBytes httpPerm path maybeToken bytes =
+    url path
+        |> HttpClient.post
+        |> HttpClient.expectBytes
+        |> HttpClient.withBytesBody "application/octet-stream" bytes
+        |> withAuth maybeToken
+        |> HttpClient.send httpPerm
+
+
+withAuth :
+    Maybe String
+    -> HttpClient.RequestConfiguration a
+    -> HttpClient.RequestConfiguration a
+withAuth maybeToken request =
+    when maybeToken is
+        Just token ->
+            request
+                |> HttpClient.withHeader
+                    "Authorization" ("Bearer " ++ token)
+
+        Nothing ->
+            request
 
 
 expectBadStatus : Int -> HttpClient.Error -> Expectation

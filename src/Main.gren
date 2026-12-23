@@ -17,6 +17,7 @@ import Registry.Db
 import Route
 import Route.Auth
 import Route.Error
+import Route.Package
 import Route.PublishingIdentity
 import Route.Session
 import Stream
@@ -50,10 +51,12 @@ serverConfig =
 type alias Model =
     { stdout : Stream.Writable Bytes
     , stderr : Stream.Writable Bytes
+    , fsPermission : FileSystem.Permission
     , server : Maybe HttpServer.Server
     , db : Maybe Sqlite.Database
     , postmark : Maybe Postmark.Configuration
     , secureContext : Maybe Crypto.SecureContext
+    , packagesDirectory : Maybe Path.Path
     }
 
 
@@ -78,15 +81,22 @@ init env =
                 envVars
                     |> Dict.get "REGISTRY_DB_PATH"
                     |> Maybe.map (\path -> Sqlite.File (Path.fromPosixString path))
+
+            packagesDirectory =
+                envVars
+                    |> Dict.get "REGISTRY_PACKAGES_PATH"
+                    |> Maybe.map Path.fromPosixString
         in
         Node.startProgram
             { model =
                 { stdout = env.stdout
                 , stderr = env.stderr
+                , fsPermission = fsPerm
                 , server = Nothing
                 , db = Nothing
                 , secureContext = Nothing
                 , postmark = postmark
+                , packagesDirectory = packagesDirectory
                 }
             , command =
                 when maybeDbLocation is
@@ -238,11 +248,13 @@ route model request response =
             { secureContext : Maybe Crypto.SecureContext
             , postmark : Maybe Postmark.Configuration
             , db : Maybe Sqlite.Database
+            , packagesDirectory : Maybe Path.Path
             }
         config =
             { secureContext = model.secureContext
             , postmark = model.postmark
             , db = model.db
+            , packagesDirectory = model.packagesDirectory
             }
     in
     when config is
@@ -260,7 +272,10 @@ route model request response =
         { db = Nothing } ->
             Route.Error.serverError response "DB failed to initialize."
 
-        { postmark = Just postmark, secureContext = Just secureContext, db = Just db } ->
+        { packagesDirectory = Nothing } ->
+            Route.Error.serverError response "Missing packages directory config."
+
+        { postmark = Just postmark, secureContext = Just secureContext, db = Just db, packagesDirectory = Just packagesDirectory } ->
             when { method = request.method, path = path } is
 
                 
@@ -297,6 +312,28 @@ route model request response =
                     Route.PublishingIdentity.create
                         { db = db
                         , user = user
+                        , body = request.body
+                        , response = response
+                        }
+
+
+                -- PACKAGE ROUTES
+
+
+                { method = POST, path = [ "package", identityName, packageName, version ] } ->
+                    Route.Auth.withUser
+                        { db = db
+                        , headers = request.headers
+                        , response = response
+                        } <| \user ->
+                    Route.Package.publish
+                        { db = db
+                        , fsPermission = model.fsPermission
+                        , secureContext = secureContext
+                        , packagesDirectory = packagesDirectory
+                        , user = user
+                        , name = identityName ++ "/" ++ packageName
+                        , version = version
                         , body = request.body
                         , response = response
                         }
