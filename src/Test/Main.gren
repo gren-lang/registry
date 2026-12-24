@@ -28,7 +28,7 @@ main =
                             Db.open fsPerm (Sqlite.File (Path.fromPosixString path))
 
                         Nothing ->
-                            Task.fail (Sqlite.GenericError "REGISTRY_DB_PATH environment variable is not set")
+                            Task.fail (Sqlite.Error "REGISTRY_DB_PATH environment variable is not set")
 
                 getPackagesDirectory =
                     when Dict.get "REGISTRY_PACKAGES_PATH" envVars is

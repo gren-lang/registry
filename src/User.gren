@@ -7,8 +7,10 @@ module User exposing
 
 
 import Sqlite
-import Sqlite.Decode as Decode exposing (Decoder)
+import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow exposing (Decoder)
 import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Email exposing (Email)
 import Task exposing (Task)
 import Time
@@ -23,15 +25,15 @@ type alias User =
 
 decoder : Decoder User
 decoder =
-    Decode.string "email" <| \email ->
+    DecodeRow.column "email" Decode.string <| \email ->
         when (Email.fromString email) is
             Nothing ->
-                Decode.fail ("Invalid email: " ++ email)
+                DecodeRow.fail ("Invalid email: " ++ email)
             
             Just e ->
-                Decode.int "id" <| \id ->
-                Decode.time "created" <| \created ->
-                    Decode.succeed
+                DecodeRow.column "id" Decode.int <| \id ->
+                DecodeRow.column "created" Decode.time <| \created ->
+                    DecodeRow.succeed
                         { id = id
                         , created = created
                         , email = e
@@ -48,7 +50,7 @@ findBySessionToken db sessionToken =
             INNER JOIN session ON session.user_id = user.id
             WHERE session.token = :token
             """
-        , parameters = [ Encode.string "token" sessionToken ]
+        , parameters = [ EncodeRow.column "token" (Encode.string sessionToken) ]
         , rowDecoder = decoder
         }
 
@@ -57,14 +59,14 @@ findOrCreate : Sqlite.Database -> Email -> Task Sqlite.Error User
 findOrCreate db email =
     let
         encodedEmail =
-            Encode.string "email" (Email.toString email)
+            EncodeRow.column "email" (Encode.string (Email.toString email))
 
         createUser =
             Task.await Time.now <| \now ->
                 Sqlite.execute db
                     { statement = "INSERT OR IGNORE INTO user (created, email) VALUES (:created, :email)"
                     , parameters =
-                        [ Encode.time "created" now
+                        [ EncodeRow.column "created" (Encode.time now)
                         , encodedEmail
                         ]
                     }

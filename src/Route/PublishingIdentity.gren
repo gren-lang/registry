@@ -100,7 +100,7 @@ createSuccess response identity =
 createFailed : Response -> Error -> Task x Response
 createFailed response error =
     when error is
-        DbError (Sqlite.UniqueConstraintError _) ->
+        DbError (Sqlite.ConstraintError Sqlite.UniqueConstraintError) ->
             response
                 |> Route.setStatus 409
                 |> setErrorMessage "That publishing identity name is already taken."

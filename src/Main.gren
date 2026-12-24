@@ -2,7 +2,6 @@ module Main exposing (main)
 
 import Bytes exposing (Bytes)
 import Crypto
-import Sqlite
 import Dict
 import FileSystem
 import FileSystem.Path as Path
@@ -20,9 +19,8 @@ import Route.Error
 import Route.Package
 import Route.PublishingIdentity
 import Route.Session
-import Stream
 import Sqlite
-import Sqlite.Encode
+import Stream
 import Task exposing (Task)
 import Time
 import Url

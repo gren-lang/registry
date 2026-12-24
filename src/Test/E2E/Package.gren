@@ -7,7 +7,9 @@ import Package
 import PublishingIdentity
 import Sqlite
 import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
 import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Task exposing (Task)
 import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test)
 import User exposing (User)
@@ -50,8 +52,8 @@ tests db =
                     WHERE package_id = :package_id
                     ORDER BY major_version, minor_version, patch_version
                     """
-                , parameters = [ Encode.int "package_id" packageId ]
-                , rowDecoder = Decode.string "version" Decode.succeed
+                , parameters = [ EncodeRow.column "package_id" (Encode.int packageId) ]
+                , rowDecoder = DecodeRow.column "version" Decode.string DecodeRow.succeed
                 }
     in
     [ describe "Package.createVersion"
@@ -74,7 +76,7 @@ tests db =
                     (createVersion identity "my-package" v1_0_0) <| \error ->
                         test "fails when version already exists" <| \_ ->
                             when error is
-                                Sqlite.UniqueConstraintError _ ->
+                                Sqlite.ConstraintError Sqlite.UniqueConstraintError ->
                                     Expect.pass
 
                                 e ->

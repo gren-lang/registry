@@ -4,7 +4,9 @@ module Test.E2E.Session exposing (tests)
 import Crypto
 import Sqlite
 import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
 import Email
 import Expect
 import Fuzz
@@ -32,8 +34,8 @@ tests db secureContext =
         countSessions user =
             Sqlite.getOne db
                 { query = "select count(*) as count from session where user_id = :user_id"
-                , parameters = [ Encode.int "user_id" user.id ]
-                , rowDecoder = Decode.int "count" Decode.succeed
+                , parameters = [ EncodeRow.column "user_id" (Encode.int user.id) ]
+                , rowDecoder = DecodeRow.column "count" Decode.int DecodeRow.succeed
                 }
 
         ambiguousChars =

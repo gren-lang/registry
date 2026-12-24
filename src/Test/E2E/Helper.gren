@@ -14,7 +14,8 @@ module Test.E2E.Helper exposing
 import Bytes exposing (Bytes)
 import Crypto
 import Sqlite
-import Sqlite.Encode
+import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Email
 import Expect exposing (Expectation)
 import FileSystem
@@ -157,8 +158,8 @@ expireFetchToken db session =
                 where fetch_session_token = :fetch_session_token
                 """
             , parameters =
-                [ Sqlite.Encode.time "created" sixteenMinutesAgo
-                , Sqlite.Encode.string "fetch_session_token" session.fetchSessionToken
+                [ EncodeRow.column "created" (Encode.time sixteenMinutesAgo)
+                , EncodeRow.column "fetch_session_token" (Encode.string session.fetchSessionToken)
                 ]
             }
             |> Task.map (\_ -> {})
