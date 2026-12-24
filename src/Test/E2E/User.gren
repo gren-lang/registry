@@ -3,7 +3,9 @@ module Test.E2E.User exposing (tests)
 
 import Sqlite
 import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
 import Email
 import Expect
 import Task exposing (Task)
@@ -25,8 +27,8 @@ tests db =
         countUsers =
             Sqlite.getOne db
                 { query = "select count(*) as userCount from user where email = :email"
-                , parameters = [ Encode.string "email" (Email.toString Email.example) ]
-                , rowDecoder = Decode.int "userCount" Decode.succeed
+                , parameters = [ EncodeRow.column "email" (Encode.string (Email.toString Email.example)) ]
+                , rowDecoder = DecodeRow.column "userCount" Decode.int DecodeRow.succeed
                 }
 
         findOrCreateUser : Task Sqlite.Error User
