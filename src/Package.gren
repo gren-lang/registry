@@ -8,7 +8,9 @@ import PublishingIdentity exposing (PublishingIdentity)
 import SemanticVersion exposing (SemanticVersion)
 import Sqlite
 import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
 import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Task exposing (Task)
 import Time
 
@@ -44,8 +46,8 @@ createVersion db { identity, name, version, hash, size } =
                     VALUES (:publishing_identity_id, :name)
                     """
                 , parameters =
-                    [ Encode.int "publishing_identity_id" identity.id
-                    , Encode.string "name" name
+                    [ EncodeRow.column "publishing_identity_id" (Encode.int identity.id)
+                    , EncodeRow.column "name" (Encode.string name)
                     ]
                 }
 
@@ -58,10 +60,10 @@ createVersion db { identity, name, version, hash, size } =
                     AND name = :name
                     """
                 , parameters =
-                    [ Encode.int "publishing_identity_id" identity.id
-                    , Encode.string "name" name
+                    [ EncodeRow.column "publishing_identity_id" (Encode.int identity.id)
+                    , EncodeRow.column "name" (Encode.string name)
                     ]
-                , rowDecoder = Decode.int "id" Decode.succeed
+                , rowDecoder = DecodeRow.column "id" Decode.int DecodeRow.succeed
                 }
 
         insertVersion packageId now =
@@ -88,13 +90,13 @@ createVersion db { identity, name, version, hash, size } =
                         )
                     """
                 , parameters =
-                    [ Encode.int "package_id" packageId
-                    , Encode.int "major_version" version.major
-                    , Encode.int "minor_version" version.minor
-                    , Encode.int "patch_version" version.patch
-                    , Encode.string "hash" hash
-                    , Encode.int "size" size
-                    , Encode.time "created" now
+                    [ EncodeRow.column "package_id" (Encode.int packageId)
+                    , EncodeRow.column "major_version" (Encode.int version.major)
+                    , EncodeRow.column "minor_version" (Encode.int version.minor)
+                    , EncodeRow.column "patch_version" (Encode.int version.patch)
+                    , EncodeRow.column "hash" (Encode.string hash)
+                    , EncodeRow.column "size" (Encode.int size)
+                    , EncodeRow.column "created" (Encode.time now)
                     ]
                 }
     in
@@ -132,8 +134,8 @@ removeVersion db { package, version } =
             AND version = :version
             """
         , parameters =
-            [ Encode.int "package_id" package.id
-            , Encode.string "version" (SemanticVersion.toString version)
+            [ EncodeRow.column "package_id" (Encode.int package.id)
+            , EncodeRow.column "version" (Encode.string (SemanticVersion.toString version))
             ]
         }
         |> Task.map (\_ -> {})

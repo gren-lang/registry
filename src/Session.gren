@@ -9,7 +9,9 @@ import Bytes.Decode
 import Crypto
 import Sqlite
 import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
 import Email
 import Math
 import Task exposing (Task)
@@ -94,12 +96,12 @@ fetch { db, secureContext, fetchSessionToken, emailConfirmationCode } =
                     and token is null
                     """
                 , parameters =
-                    [ Encode.string "fetch_session_token" fetchSessionToken
-                    , Encode.string "email_confirmation_code" emailConfirmationCode
-                    , Encode.time "cutoff" cutoff
+                    [ EncodeRow.column "fetch_session_token" (Encode.string fetchSessionToken)
+                    , EncodeRow.column "email_confirmation_code" (Encode.string emailConfirmationCode)
+                    , EncodeRow.column "cutoff" (Encode.time cutoff)
                     ]
                 , rowDecoder =
-                    Decode.int "id" Decode.succeed
+                    DecodeRow.column "id" Decode.int DecodeRow.succeed
                 }
 
         setSessionToken id sessionToken =
@@ -111,8 +113,8 @@ fetch { db, secureContext, fetchSessionToken, emailConfirmationCode } =
                     where id = :id
                     """
                 , parameters =
-                    [ Encode.string "token" sessionToken
-                    , Encode.int "id" id
+                    [ EncodeRow.column "token" (Encode.string sessionToken)
+                    , EncodeRow.column "id" (Encode.int id)
                     ]
                 }
     in
@@ -141,9 +143,9 @@ dbInsert db session =
                 values (:created, :user_id, :email_confirmation_code, :fetch_session_token)
                 """
             , parameters =
-                [ Encode.time "created" session.created
-                , Encode.int "user_id" session.user.id
-                , Encode.string "email_confirmation_code" session.emailConfirmationCode
-                , Encode.string "fetch_session_token" session.fetchSessionToken
+                [ EncodeRow.column "created" (Encode.time session.created)
+                , EncodeRow.column "user_id" (Encode.int session.user.id)
+                , EncodeRow.column "email_confirmation_code" (Encode.string session.emailConfirmationCode)
+                , EncodeRow.column "fetch_session_token" (Encode.string session.fetchSessionToken)
                 ]
             }

@@ -33,27 +33,22 @@ tests db =
                 [ awaitError "create identity with same name and same user"
                     (PublishingIdentity.create db { user = user1, name = identityName }) <| \error ->
                         test "fails when name already exists for same user" <| \_ ->
-                            expectUniqueConstraintErrorFor "name" error
+                            expectUniqueConstraintError error
 
                 , awaitError "create identity with same name and different user"
                     (PublishingIdentity.create db { user = user2, name = identityName }) <| \error ->
                         test "fails when name already exists for different user" <| \_ ->
-                            expectUniqueConstraintErrorFor "name" error
+                            expectUniqueConstraintError error
                 ]
         ]
     ]
 
 
-expectUniqueConstraintErrorFor : String -> Sqlite.Error -> Expect.Expectation
-expectUniqueConstraintErrorFor field error =
+expectUniqueConstraintError : Sqlite.Error -> Expect.Expectation
+expectUniqueConstraintError error =
     when error is
-        Sqlite.UniqueConstraintError message ->
-            if String.contains field (String.toLower message) then
-                Expect.pass
-            else
-                Expect.fail <|
-                    "Expected unique constraint error for " ++
-                    field ++ ", got: " ++ message
+        Sqlite.ConstraintError Sqlite.UniqueConstraintError ->
+            Expect.pass
 
         e ->
-            Expect.fail ("Expected unique constraint error, got: " ++ Sqlite.errorToString error)
+            Expect.fail ("Expected unique constraint error, got: " ++ Sqlite.errorToString e)

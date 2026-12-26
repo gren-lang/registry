@@ -4,8 +4,10 @@ module Test.E2E.Route.Session exposing (tests)
 import Bytes
 import Crypto
 import Sqlite
-import Sqlite.Encode
-import Sqlite.Decode
+import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
+import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
 import Email
 import Expect
 import HttpClient
@@ -72,11 +74,9 @@ tests db httpPerm secureContext =
                             limit 1
                             """
                         , parameters =
-                            [ Sqlite.Encode.string "email" goodEmail ]
+                            [ EncodeRow.column "email" (Encode.string goodEmail) ]
                         , rowDecoder =
-                            Sqlite.Decode.string 
-                                "fetch_session_token"
-                                Sqlite.Decode.succeed
+                            DecodeRow.column "fetch_session_token" Decode.string DecodeRow.succeed
                         }
                     )
                     (\expectedToken ->
@@ -138,9 +138,9 @@ tests db httpPerm secureContext =
                                     where fetch_session_token = :fetch_session_token
                                     """
                                 , parameters =
-                                    [ Sqlite.Encode.string "fetch_session_token" session.fetchSessionToken ]
+                                    [ EncodeRow.column "fetch_session_token" (Encode.string session.fetchSessionToken) ]
                                 , rowDecoder =
-                                    Sqlite.Decode.string "token" Sqlite.Decode.succeed
+                                    DecodeRow.column "token" Decode.string DecodeRow.succeed
                                 }
                             )
                             (\expectedToken ->

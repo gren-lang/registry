@@ -183,7 +183,7 @@ storeVersion config { target, identity , hash, tempName } =
                 |> Task.mapError
                     (\error ->
                         when error is
-                            Sqlite.UniqueConstraintError _ ->
+                            Sqlite.ConstraintError Sqlite.UniqueConstraintError ->
                                 VersionExists
 
                             e ->

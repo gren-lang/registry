@@ -4,8 +4,6 @@ module Test.E2E.Route.PublishingIdentity exposing (tests)
 import Crypto
 import Bytes exposing (Bytes)
 import Sqlite
-import Sqlite.Encode
-import Sqlite.Decode
 import Expect
 import HttpClient
 import Json.Decode

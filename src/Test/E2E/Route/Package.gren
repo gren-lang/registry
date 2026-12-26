@@ -13,7 +13,9 @@ import PublishingIdentity
 import Session exposing (Session)
 import Sqlite
 import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
 import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Task exposing (Task)
 import Test.E2E.Helper exposing (authenticatedPostWithBytes, createSession, expectBadStatus, expectJson, get)
 import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test)
@@ -85,14 +87,14 @@ tests { db, httpPerm, secureContext, fsPerm, packagesDirectory } =
                     AND v.version = :version
                     """
                 , parameters =
-                    [ Encode.string "identity" target.identity
-                    , Encode.string "name" target.name
-                    , Encode.string "version" target.version
+                    [ EncodeRow.column "identity" (Encode.string target.identity)
+                    , EncodeRow.column "name" (Encode.string target.name)
+                    , EncodeRow.column "version" (Encode.string target.version)
                     ]
                 , rowDecoder =
-                    Decode.string "hash" <| \hash ->
-                    Decode.int "size" <| \size ->
-                        Decode.succeed { hash = hash, size = size }
+                    DecodeRow.column "hash" Decode.string <| \hash ->
+                    DecodeRow.column "size" Decode.int <| \size ->
+                        DecodeRow.succeed { hash = hash, size = size }
                 }
     in
 
