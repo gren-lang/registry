@@ -130,18 +130,15 @@ publishVersion config target =
             Crypto.digest config.secureContext Crypto.Sha256 config.body
                 |> Task.map (Bytes.toHexString { padding = False })
     in
-    getIdentity
-        |> Task.andThen
-            (\identity ->
-                Task.await hashBody <| \hash ->
-                Task.await (Crypto.randomUuidV4 config.secureContext) <| \tempName ->
-                    storeVersion config 
-                        { target = target 
-                        , identity = identity
-                        , hash = hash
-                        , tempName = tempName 
-                        }
-            )
+    Task.await getIdentity <| \identity ->
+    Task.await hashBody <| \hash ->
+    Task.await (Crypto.randomUuidV4 config.secureContext) <| \tempName ->
+        storeVersion config 
+            { target = target 
+            , identity = identity
+            , hash = hash
+            , tempName = tempName 
+            }
 
 
 {-| Store bundle on disk and write the version row to db.
