@@ -1,39 +1,31 @@
 module Test.E2E.Route.Session exposing (tests)
 
-
-import Bytes
 import Crypto
-import Sqlite
-import Sqlite.Encode as Encode
-import Sqlite.Encode.Row as EncodeRow
-import Sqlite.Decode as Decode
-import Sqlite.Decode.Row as DecodeRow
 import Email
 import Expect
 import HttpClient
 import Json.Decode
 import Json.Encode
-import Task exposing (Task)
-import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test, todo)
-import Test.E2E.Helper exposing (expireFetchToken, createSession, get, post, postWithJson, expectBadStatus, expectJson)
-import User exposing (User)
+import Sqlite
+import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
+import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
+import Test.E2E.Helper exposing (createSession, expectBadStatus, expectJson, expireFetchToken, get, post, postWithJson)
+import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test)
 
 
 tests : Sqlite.Database -> HttpClient.Permission -> Crypto.SecureContext -> Array Test
 tests db httpPerm secureContext =
-
-
-    -- GET /session (404)
-
-
+    {-
+       GET /session (404)
+    -}
     [ awaitError "GET /session" (get httpPerm "/session") <| \response ->
-        test "404s" <| \_ ->
-            expectBadStatus 404 response
-
-
-    -- POST /session (create)
-
-
+      test "404s" <| \_ ->
+        expectBadStatus 404 response
+    {-
+       POST /session (create)
+    -}
     , describe "Create session" <|
         let
             goodEmail =
@@ -51,21 +43,18 @@ tests db httpPerm secureContext =
                         ]
         in
         [ awaitError "POST /session with no email" withNoEmail <| \response ->
-            test "Responds with 400 error" <| \_ ->
-                expectBadStatus 400 response
-
+          test "Responds with 400 error" <| \_ ->
+            expectBadStatus 400 response
         , awaitError "POST /session with bad email" (withEmail "asdf") <| \response ->
-            test "Responds with 400 error" <| \_ ->
-                expectBadStatus 400 response
-
+          test "Responds with 400 error" <| \_ ->
+            expectBadStatus 400 response
         , await "POST /session with good email" (withEmail goodEmail) <| \response ->
             concat
                 [ test "Responds successfully" <| \_ ->
                     Expect.equal 200 response.statusCode
-
-                , await "Getting session info from db" 
+                , await "Getting session info from db"
                     (Sqlite.getOne db
-                        { query = 
+                        { query =
                             """
                             select fetch_session_token from session
                             inner join user on (user.id = session.user_id)
@@ -73,10 +62,8 @@ tests db httpPerm secureContext =
                             order by session.created desc
                             limit 1
                             """
-                        , parameters =
-                            [ EncodeRow.column "email" (Encode.string goodEmail) ]
-                        , rowDecoder =
-                            DecodeRow.column "fetch_session_token" Decode.string DecodeRow.succeed
+                        , parameters = [ EncodeRow.column "email" (Encode.string goodEmail) ]
+                        , rowDecoder = DecodeRow.column "fetch_session_token" Decode.string DecodeRow.succeed
                         }
                     )
                     (\expectedToken ->
@@ -85,16 +72,13 @@ tests db httpPerm secureContext =
                                 |> expectJson
                                     (Json.Decode.field "fetchSessionToken" Json.Decode.string)
                                     expectedToken
-
-                        -- TODO: if/how to test confirmation code gets emailed?
+                     -- TODO: if/how to test confirmation code gets emailed?
                     )
                 ]
         ]
-
-
-    -- POST /session/fetch (get session token)
-
-
+    {-
+       POST /session/fetch (get session token)
+    -}
     , await "Create test session" (createSession db secureContext) <| \session ->
         describe "Fetch session token" <|
             let
@@ -110,26 +94,26 @@ tests db httpPerm secureContext =
                             ]
             in
             [ awaitError "with bad token and code"
-                (doPost { token = "", code = "" }) <| \response ->
+                (doPost { token = "", code = "" }) <|
+                \response ->
                     test "Responds with 400 error" <| \_ ->
                         expectBadStatus 400 response
-
             , awaitError "with good token and bad code"
-                (doPost { token = session.fetchSessionToken, code = "" }) <| \response ->
+                (doPost { token = session.fetchSessionToken, code = "" }) <|
+                \response ->
                     test "Responds with 400 error" <| \_ ->
                         expectBadStatus 400 response
-
             , awaitError "with bad token and good code"
-                (doPost { token = "", code = session.emailConfirmationCode }) <| \response ->
+                (doPost { token = "", code = session.emailConfirmationCode }) <|
+                \response ->
                     test "Responds with 400 error" <| \_ ->
                         expectBadStatus 400 response
-
             , await "with good token and good code"
-                (doPost { token = session.fetchSessionToken, code = session.emailConfirmationCode }) <| \response ->
+                (doPost { token = session.fetchSessionToken, code = session.emailConfirmationCode }) <|
+                \response ->
                     concat
                         [ test "Responds successfully" <| \_ ->
                             Expect.equal 200 response.statusCode
-
                         , await "Getting session token from db"
                             (Sqlite.getOne db
                                 { query =
@@ -137,10 +121,8 @@ tests db httpPerm secureContext =
                                     select token from session
                                     where fetch_session_token = :fetch_session_token
                                     """
-                                , parameters =
-                                    [ EncodeRow.column "fetch_session_token" (Encode.string session.fetchSessionToken) ]
-                                , rowDecoder =
-                                    DecodeRow.column "token" Decode.string DecodeRow.succeed
+                                , parameters = [ EncodeRow.column "fetch_session_token" (Encode.string session.fetchSessionToken) ]
+                                , rowDecoder = DecodeRow.column "token" Decode.string DecodeRow.succeed
                                 }
                             )
                             (\expectedToken ->
@@ -150,16 +132,16 @@ tests db httpPerm secureContext =
                                             (Json.Decode.field "sessionToken" Json.Decode.string)
                                             expectedToken
                             )
-
                         , awaitError "Trying to fetch it again"
-                            (doPost { token = session.fetchSessionToken, code = session.emailConfirmationCode }) <| \secondResponse ->
+                            (doPost { token = session.fetchSessionToken, code = session.emailConfirmationCode }) <|
+                            \secondResponse ->
                                 test "Responds with a 400 error" <| \_ ->
                                     expectBadStatus 400 secondResponse
                         ]
-
             , await "force token to expire" (expireFetchToken db session) <| \_ ->
               awaitError "with expired token"
-                (doPost { token = session.fetchSessionToken, code = session.emailConfirmationCode }) <| \response ->
+                (doPost { token = session.fetchSessionToken, code = session.emailConfirmationCode }) <|
+                \response ->
                     test "Responds with 400 error" <| \_ ->
                         expectBadStatus 400 response
             ]

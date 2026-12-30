@@ -1,13 +1,12 @@
 module Test.E2E.User exposing (tests)
 
-
-import Sqlite
-import Sqlite.Encode as Encode
-import Sqlite.Encode.Row as EncodeRow
-import Sqlite.Decode as Decode
-import Sqlite.Decode.Row as DecodeRow
 import Email
 import Expect
+import Sqlite
+import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
+import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Task exposing (Task)
 import Test.Runner.Effectful exposing (Test, await, concat, describe, test)
 import User exposing (User)
@@ -44,7 +43,6 @@ tests db =
             concat
                 [ test "always returns the same user" <| \_ ->
                     Expect.equal user1.email user2.email
-
                 , test "creates user only if not exists" <| \_ ->
                     Expect.equalArrays
                         [ count1, count2 ]

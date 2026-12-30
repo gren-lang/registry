@@ -3,7 +3,6 @@ module Registry.Db exposing
     , open
     )
 
-
 import FileSystem
 import Sqlite
 import Task exposing (Task)
@@ -16,101 +15,96 @@ open fsPerm location =
 
 migrate : Sqlite.Database -> Task Sqlite.Error (Array Sqlite.ExecutionSummary)
 migrate db =
-    [ { statement = 
-        """
-        CREATE TABLE IF NOT EXISTS user (
-            id INTEGER PRIMARY KEY,
-            email TEXT NOT NULL UNIQUE,
-            created INTEGER NOT NULL -- timestamp
-        ) STRICT
-        """
+    [ { statement =
+            """
+            CREATE TABLE IF NOT EXISTS user (
+                id INTEGER PRIMARY KEY,
+                email TEXT NOT NULL UNIQUE,
+                created INTEGER NOT NULL -- timestamp
+            ) STRICT
+            """
       , parameters = []
       }
-
     , { statement =
-        """
-        CREATE TABLE IF NOT EXISTS session (
-            id INTEGER PRIMARY KEY,
-            created INTEGER NOT NULL,
-            user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+            """
+            CREATE TABLE IF NOT EXISTS session (
+                id INTEGER PRIMARY KEY,
+                created INTEGER NOT NULL,
+                user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
 
-            -- Code emailed to user for email confirmation.
-            -- User will provide this to the CLI.
-            email_confirmation_code TEXT NOT NULL UNIQUE,
+                -- Code emailed to user for email confirmation.
+                -- User will provide this to the CLI.
+                email_confirmation_code TEXT NOT NULL UNIQUE,
 
-            -- Token used by the CLI to fetch session token.
-            fetch_session_token TEXT NOT NULL UNIQUE,
+                -- Token used by the CLI to fetch session token.
+                fetch_session_token TEXT NOT NULL UNIQUE,
 
-            -- Create and return this when CLI posts with email_confirmation_code and fetch_session_token
-            token TEXT UNIQUE
-        ) STRICT
-        """
+                -- Create and return this when CLI posts with email_confirmation_code and fetch_session_token
+                token TEXT UNIQUE
+            ) STRICT
+            """
       , parameters = []
       }
-
     , { statement =
-        """
-        CREATE TABLE IF NOT EXISTS publishing_identity (
-            id INTEGER PRIMARY KEY,
+            """
+            CREATE TABLE IF NOT EXISTS publishing_identity (
+                id INTEGER PRIMARY KEY,
 
-            -- The author part of a package name (`gren-lang` in `gren-lang/core`).
-            name TEXT NOT NULL UNIQUE
-        ) STRICT
-        """
+                -- The author part of a package name (`gren-lang` in `gren-lang/core`).
+                name TEXT NOT NULL UNIQUE
+            ) STRICT
+            """
       , parameters = []
       }
-
     , { statement =
-        """
-        CREATE TABLE IF NOT EXISTS publishing_identity_users (
-            user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-            publishing_identity_id INTEGER NOT NULL REFERENCES publishing_identity(id) ON DELETE CASCADE,
-            role TEXT,
-            UNIQUE(user_id, publishing_identity_id)
-        ) STRICT
-        """
+            """
+            CREATE TABLE IF NOT EXISTS publishing_identity_users (
+                user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+                publishing_identity_id INTEGER NOT NULL REFERENCES publishing_identity(id) ON DELETE CASCADE,
+                role TEXT,
+                UNIQUE(user_id, publishing_identity_id)
+            ) STRICT
+            """
       , parameters = []
       }
-
     , { statement =
-        """
-        CREATE TABLE IF NOT EXISTS package (
-            id INTEGER PRIMARY KEY,
-            publishing_identity_id INTEGER NOT NULL REFERENCES publishing_identity(id) ON DELETE CASCADE,
+            """
+            CREATE TABLE IF NOT EXISTS package (
+                id INTEGER PRIMARY KEY,
+                publishing_identity_id INTEGER NOT NULL REFERENCES publishing_identity(id) ON DELETE CASCADE,
 
-            -- The name part of a package name (`core` in `gren-lang/core`).
-            name TEXT NOT NULL,
+                -- The name part of a package name (`core` in `gren-lang/core`).
+                name TEXT NOT NULL,
 
-            -- Where the package source lives, e.g. https://github.com/gren-lang/core.git
-            -- TODO: If/how to handle source links when multiple packages in the same repo.
-            url TEXT,
+                -- Where the package source lives, e.g. https://github.com/gren-lang/core.git
+                -- TODO: If/how to handle source links when multiple packages in the same repo.
+                url TEXT,
 
-            UNIQUE(publishing_identity_id, name)
-        ) STRICT
-        """
+                UNIQUE(publishing_identity_id, name)
+            ) STRICT
+            """
       , parameters = []
       }
-
     , { statement =
-        """
-        CREATE TABLE IF NOT EXISTS package_version (
-            id INTEGER PRIMARY KEY,
-            package_id INTEGER NOT NULL REFERENCES package(id) ON DELETE CASCADE,
+            """
+            CREATE TABLE IF NOT EXISTS package_version (
+                id INTEGER PRIMARY KEY,
+                package_id INTEGER NOT NULL REFERENCES package(id) ON DELETE CASCADE,
 
-            major_version INTEGER NOT NULL,
-            minor_version INTEGER NOT NULL,
-            patch_version INTEGER NOT NULL,
-            version TEXT GENERATED ALWAYS AS (major_version||'.'||minor_version||'.'||patch_version) VIRTUAL,
+                major_version INTEGER NOT NULL,
+                minor_version INTEGER NOT NULL,
+                patch_version INTEGER NOT NULL,
+                version TEXT GENERATED ALWAYS AS (major_version||'.'||minor_version||'.'||patch_version) VIRTUAL,
 
-            hash TEXT NOT NULL, -- SHA-256 as lowercase hex
-            size INTEGER NOT NULL, -- stored bundle size in bytes
+                hash TEXT NOT NULL, -- SHA-256 as lowercase hex
+                size INTEGER NOT NULL, -- stored bundle size in bytes
 
-            created INTEGER NOT NULL, -- timestamp
-            revoked INTEGER, -- timestamp
+                created INTEGER NOT NULL, -- timestamp
+                revoked INTEGER, -- timestamp
 
-            UNIQUE(package_id, version)
-        ) STRICT
-        """
+                UNIQUE(package_id, version)
+            ) STRICT
+            """
       , parameters = []
       }
     ]

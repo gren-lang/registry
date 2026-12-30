@@ -1,11 +1,9 @@
 module Test.E2E.Postmark exposing (tests)
 
-
 import Email
 import Expect
-import HttpClient
 import Postmark
-import Test.Runner.Effectful exposing (Test, await, awaitError, describe, test)
+import Test.Runner.Effectful exposing (Test, await, test)
 
 
 tests : Postmark.Configuration -> Array Test

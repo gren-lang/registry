@@ -1,6 +1,5 @@
 module Test.E2E.Package exposing (tests)
 
-
 import Email
 import Expect
 import Package
@@ -12,7 +11,7 @@ import Sqlite.Encode as Encode
 import Sqlite.Encode.Row as EncodeRow
 import Task exposing (Task)
 import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test)
-import User exposing (User)
+import User
 
 
 tests : Sqlite.Database -> Array Test
@@ -61,50 +60,52 @@ tests db =
           await "create user" (User.findOrCreate db Email.example) <| \user ->
           await "create identity" (PublishingIdentity.create db { user = user, name = "package-module-test" }) <| \identity ->
           await "create version 1.0.0"
-            (createVersion identity "my-package" v1_0_0) <| \package1 ->
-            concat
-                [ test "returns the package" <| \_ ->
-                    { publishingIdentityId = identity.id
-                    , name = "my-package"
-                    }
-                        |> Expect.equal
-                            { publishingIdentityId = package1.publishingIdentityId
-                            , name = package1.name
-                            }
+            (createVersion identity "my-package" v1_0_0) <|
+            \package1 ->
+                concat
+                    [ test "returns the package" <| \_ ->
+                        { publishingIdentityId = identity.id
+                        , name = "my-package"
+                        }
+                            |> Expect.equal
+                                { publishingIdentityId = package1.publishingIdentityId
+                                , name = package1.name
+                                }
+                    , awaitError "create duplicate version"
+                        (createVersion identity "my-package" v1_0_0) <|
+                        \error ->
+                            test "fails when version already exists" <| \_ ->
+                                when error is
+                                    Sqlite.ConstraintError Sqlite.UniqueConstraintError ->
+                                        Expect.pass
 
-                , awaitError "create duplicate version"
-                    (createVersion identity "my-package" v1_0_0) <| \error ->
-                        test "fails when version already exists" <| \_ ->
-                            when error is
-                                Sqlite.ConstraintError Sqlite.UniqueConstraintError ->
-                                    Expect.pass
-
-                                e ->
-                                    Expect.fail ("Expected unique constraint error, got: " ++ Sqlite.errorToString e)
-
-                , await "create version 1.0.1"
-                    (createVersion identity "my-package" v1_0_1) <| \package2 ->
-                    await "read stored versions" (storedVersions package2.id) <| \versions ->
-                        concat
-                            [ test "reuses the existing package row" <| \_ ->
-                                Expect.equal package1.id package2.id
-
-                            , test "stores all versions as semantic version strings" <| \_ ->
-                                Expect.equal [ "1.0.0", "1.0.1" ] versions
-                            ]
-                ]
+                                    e ->
+                                        Expect.fail ("Expected unique constraint error, got: " ++ Sqlite.errorToString e)
+                    , await "create version 1.0.1"
+                        (createVersion identity "my-package" v1_0_1) <|
+                        \package2 ->
+                            await "read stored versions" (storedVersions package2.id) <| \versions ->
+                                concat
+                                    [ test "reuses the existing package row" <| \_ ->
+                                        Expect.equal package1.id package2.id
+                                    , test "stores all versions as semantic version strings" <| \_ ->
+                                        Expect.equal [ "1.0.0", "1.0.1" ] versions
+                                    ]
+                    ]
         ]
-
     , describe "Package.removeVersion"
         [ await "create user" (User.findOrCreate db Email.example) <| \user ->
           await "create identity" (PublishingIdentity.create db { user = user, name = "package-remove-test" }) <| \identity ->
           await "create version"
-            (createVersion identity "removable" v1_0_0) <| \package ->
-          await "remove version"
-            (Package.removeVersion db { package = package, version = v1_0_0 }) <| \_ ->
-          await "re-create removed version"
-            (createVersion identity "removable" v1_0_0) <| \recreated ->
-            test "version can be published again after removal" <| \_ ->
-                Expect.equal package.id recreated.id
+            (createVersion identity "removable" v1_0_0) <|
+            \package ->
+                await "remove version"
+                    (Package.removeVersion db { package = package, version = v1_0_0 }) <|
+                    \_ ->
+                        await "re-create removed version"
+                            (createVersion identity "removable" v1_0_0) <|
+                            \recreated ->
+                                test "version can be published again after removal" <| \_ ->
+                                    Expect.equal package.id recreated.id
         ]
     ]

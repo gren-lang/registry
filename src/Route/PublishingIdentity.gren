@@ -2,15 +2,14 @@ module Route.PublishingIdentity exposing
     ( create
     )
 
-
 import Bytes exposing (Bytes)
-import Sqlite
 import Json.Decode
 import Json.Encode
 import Log
 import PublishingIdentity exposing (PublishingIdentity)
 import Route exposing (Response)
 import Route.Error
+import Sqlite
 import Task exposing (Task)
 import User exposing (User)
 
@@ -109,8 +108,8 @@ createFailed response error =
         DbError e ->
             let
                 errorMsg =
-                    "Database error creating publishing identity: " ++
-                    Sqlite.errorToString e
+                    "Database error creating publishing identity: "
+                        ++ Sqlite.errorToString e
             in
             response
                 |> Route.log (Log.Error errorMsg)

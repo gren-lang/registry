@@ -5,13 +5,12 @@ module User exposing
     , findOrCreate
     )
 
-
+import Email exposing (Email)
 import Sqlite
 import Sqlite.Decode as Decode
 import Sqlite.Decode.Row as DecodeRow exposing (Decoder)
 import Sqlite.Encode as Encode
 import Sqlite.Encode.Row as EncodeRow
-import Email exposing (Email)
 import Task exposing (Task)
 import Time
 
@@ -29,7 +28,7 @@ decoder =
         when (Email.fromString email) is
             Nothing ->
                 DecodeRow.fail ("Invalid email: " ++ email)
-            
+
             Just e ->
                 DecodeRow.column "id" Decode.int <| \id ->
                 DecodeRow.column "created" Decode.time <| \created ->

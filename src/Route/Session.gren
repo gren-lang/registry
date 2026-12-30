@@ -3,20 +3,18 @@ module Route.Session exposing
     , fetch
     )
 
-
 import Bytes exposing (Bytes)
 import Crypto
-import Sqlite
 import Email exposing (Email)
 import HttpClient
-import HttpServer exposing (Request)
-import Log
-import Postmark
-import Route.Error
 import Json.Decode
 import Json.Encode
+import Log
+import Postmark
 import Route exposing (Response)
+import Route.Error
 import Session exposing (Session)
+import Sqlite
 import Task exposing (Task)
 import User exposing (User)
 
@@ -156,8 +154,7 @@ sendEmailConfirmationCode : Postmark.Configuration -> Session -> Task Error Sess
 sendEmailConfirmationCode postmarkConfig session =
     { to = session.user.email |> Email.toString
     , subject = "Gren: Confirm your email address"
-    , textBody =
-        "Your confirmation code is: " ++ session.emailConfirmationCode
+    , textBody = "Your confirmation code is: " ++ session.emailConfirmationCode
     }
         |> Postmark.send postmarkConfig
         |> Task.mapError SendEmailFailed
@@ -188,8 +185,8 @@ createFailed response error =
         DbError e ->
             let
                 errorMsg =
-                    "Database error creating session: " ++
-                    Sqlite.errorToString e
+                    "Database error creating session: "
+                        ++ Sqlite.errorToString e
             in
             response
                 |> Route.log (Log.Error errorMsg)
@@ -197,12 +194,11 @@ createFailed response error =
                 |> setErrorMessage "Database error"
                 |> Task.succeed
 
-
         SendEmailFailed e ->
             let
                 errorMsg =
-                    "Failed to send new session email: " ++
-                    HttpClient.errorToString e
+                    "Failed to send new session email: "
+                        ++ HttpClient.errorToString e
             in
             response
                 |> Route.log (Log.Error errorMsg)
@@ -238,8 +234,8 @@ fetchFailed response error =
         DbError e ->
             let
                 errorMsg =
-                    "Error fetching session from DB: " ++
-                    Sqlite.errorToString e
+                    "Error fetching session from DB: "
+                        ++ Sqlite.errorToString e
             in
             response
                 |> Route.log (Log.Error errorMsg)
@@ -250,9 +246,9 @@ fetchFailed response error =
         SendEmailFailed e ->
             let
                 errorMsg =
-                    "Reached unexpected error state: " ++
-                    "Send email failed while fetching session? Error: " ++
-                    HttpClient.errorToString e
+                    "Reached unexpected error state: "
+                        ++ "Send email failed while fetching session? Error: "
+                        ++ HttpClient.errorToString e
             in
             response
                 |> Route.log (Log.Error errorMsg)

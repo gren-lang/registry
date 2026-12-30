@@ -1,13 +1,12 @@
 module Test.E2E.PublishingIdentity exposing (tests)
 
-
-import Sqlite
 import Email
 import Expect
 import PublishingIdentity
+import Sqlite
 import Task exposing (Task)
 import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test)
-import User exposing (User)
+import User
 
 
 tests : Sqlite.Database -> Array Test
@@ -31,12 +30,13 @@ tests db =
           await "create identity for user 1" (PublishingIdentity.create db { user = user1, name = identityName }) <| \_ ->
             concat
                 [ awaitError "create identity with same name and same user"
-                    (PublishingIdentity.create db { user = user1, name = identityName }) <| \error ->
+                    (PublishingIdentity.create db { user = user1, name = identityName }) <|
+                    \error ->
                         test "fails when name already exists for same user" <| \_ ->
                             expectUniqueConstraintError error
-
                 , awaitError "create identity with same name and different user"
-                    (PublishingIdentity.create db { user = user2, name = identityName }) <| \error ->
+                    (PublishingIdentity.create db { user = user2, name = identityName }) <|
+                    \error ->
                         test "fails when name already exists for different user" <| \_ ->
                             expectUniqueConstraintError error
                 ]

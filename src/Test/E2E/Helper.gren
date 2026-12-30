@@ -1,28 +1,26 @@
 module Test.E2E.Helper exposing
-    ( createSession
-    , expireFetchToken
+    ( authenticatedPostWithBytes
+    , authenticatedPostWithJson
+    , createSession
     , expectBadStatus
     , expectJson
+    , expireFetchToken
     , get
     , post
     , postWithJson
-    , authenticatedPostWithJson
-    , authenticatedPostWithBytes
     )
-
 
 import Bytes exposing (Bytes)
 import Crypto
-import Sqlite
-import Sqlite.Encode as Encode
-import Sqlite.Encode.Row as EncodeRow
 import Email
 import Expect exposing (Expectation)
-import FileSystem
-import HttpClient exposing (Response)
+import HttpClient
 import Json.Decode
 import Json.Encode
 import Session exposing (Session)
+import Sqlite
+import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Task exposing (Task)
 import Time
 import User
@@ -97,7 +95,8 @@ withAuth maybeToken request =
         Just token ->
             request
                 |> HttpClient.withHeader
-                    "Authorization" ("Bearer " ++ token)
+                    "Authorization"
+                    ("Bearer " ++ token)
 
         Nothing ->
             request
@@ -108,10 +107,11 @@ expectBadStatus status error =
     when error is
         HttpClient.BadStatus r ->
             Expect.equal status r.statusCode
+
         _ ->
             Expect.fail <|
-                "Expected HttpClient.BadStatus, Got: " ++
-                (Debug.toString error)
+                "Expected HttpClient.BadStatus, Got: "
+                ++ (Debug.toString error)
 
 
 expectJson : Json.Decode.Decoder a -> a -> Bytes -> Expectation

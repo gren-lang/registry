@@ -4,16 +4,12 @@ module Session exposing
     , fetch
     )
 
-
-import Bytes.Decode
 import Crypto
 import Sqlite
-import Sqlite.Encode as Encode
-import Sqlite.Encode.Row as EncodeRow
 import Sqlite.Decode as Decode
 import Sqlite.Decode.Row as DecodeRow
-import Email
-import Math
+import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
 import Task exposing (Task)
 import Time
 import User exposing (User)
@@ -29,15 +25,15 @@ type alias Session =
     , user : User
     , emailConfirmationCode : String
     , fetchSessionToken : String
-    , token: Maybe String
+    , token : Maybe String
     }
 
 
-create : 
+create :
     { db : Sqlite.Database
     , secureContext : Crypto.SecureContext
     , user : User
-    } 
+    }
     -> Task Sqlite.Error Session
 create { db, user, secureContext } =
     Task.await (generateEmailConfirmationCode secureContext) <| \code ->
@@ -62,7 +58,6 @@ generateEmailConfirmationCode secureContext =
                 uuid
                     |> String.toUpper
                     |> String.takeFirst 8
-
                     -- 1 and 0 are valid hex characters that could be
                     -- visually confused with another character.
                     |> String.replace "1" "L"
@@ -100,8 +95,7 @@ fetch { db, secureContext, fetchSessionToken, emailConfirmationCode } =
                     , EncodeRow.column "email_confirmation_code" (Encode.string emailConfirmationCode)
                     , EncodeRow.column "cutoff" (Encode.time cutoff)
                     ]
-                , rowDecoder =
-                    DecodeRow.column "id" Decode.int DecodeRow.succeed
+                , rowDecoder = DecodeRow.column "id" Decode.int DecodeRow.succeed
                 }
 
         setSessionToken id sessionToken =
@@ -119,15 +113,15 @@ fetch { db, secureContext, fetchSessionToken, emailConfirmationCode } =
                 }
     in
     Task.await Time.now <| \now ->
-    let
-        fifteenMinutesAgo =
-            (Time.posixToMillis now) - (15 * 60 * 1000)
-                |> Time.millisToPosix
-    in
-    Task.await (getSession fifteenMinutesAgo) <| \sessionId ->
-    Task.await (Crypto.randomUuidV4 secureContext) <| \sessionToken ->
-    Task.await (setSessionToken sessionId sessionToken) <| \_ ->
-        Task.succeed sessionToken
+        let
+            fifteenMinutesAgo =
+                (Time.posixToMillis now) - (15 * 60 * 1000)
+                    |> Time.millisToPosix
+        in
+        Task.await (getSession fifteenMinutesAgo) <| \sessionId ->
+        Task.await (Crypto.randomUuidV4 secureContext) <| \sessionToken ->
+        Task.await (setSessionToken sessionId sessionToken) <| \_ ->
+            Task.succeed sessionToken
 
 
 -- DB HELPERS
@@ -136,8 +130,8 @@ fetch { db, secureContext, fetchSessionToken, emailConfirmationCode } =
 dbInsert : Sqlite.Database -> Session -> Task Sqlite.Error Session
 dbInsert db session =
     Task.map (\_ -> session) <|
-        Sqlite.execute db 
-            { statement = 
+        Sqlite.execute db
+            { statement =
                 """
                 insert into session (created, user_id, email_confirmation_code, fetch_session_token)
                 values (:created, :user_id, :email_confirmation_code, :fetch_session_token)

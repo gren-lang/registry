@@ -1,19 +1,17 @@
 module Test.E2E.Route.PublishingIdentity exposing (tests)
 
-
-import Crypto
 import Bytes exposing (Bytes)
-import Sqlite
+import Crypto
 import Expect
 import HttpClient
 import Json.Decode
 import Json.Encode
-import PublishingIdentity exposing (PublishingIdentity)
+import PublishingIdentity
 import Session exposing (Session)
+import Sqlite
 import Task exposing (Task)
-import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test, todo)
-import Test.E2E.Helper exposing (createSession, get, post, authenticatedPostWithJson, expectBadStatus, expectJson)
-import User exposing (User)
+import Test.E2E.Helper exposing (authenticatedPostWithJson, createSession, expectBadStatus, expectJson, get)
+import Test.Runner.Effectful exposing (Test, await, awaitError, concat, test)
 
 
 tests : Sqlite.Database -> HttpClient.Permission -> Crypto.SecureContext -> Array Test
@@ -36,9 +34,7 @@ tests db httpPerm secureContext =
                 , emailConfirmationCode = session.emailConfirmationCode
                 }
 
-        doPost :
-            { sessionToken : Maybe String, name : String }
-            -> Task HttpClient.Error (HttpClient.Response Bytes)
+        doPost : { sessionToken : Maybe String, name : String } -> Task HttpClient.Error (HttpClient.Response Bytes)
         doPost { sessionToken, name } =
             authenticatedPostWithJson httpPerm "/publishing-identity" sessionToken <|
                 Json.Encode.object
@@ -47,56 +43,53 @@ tests db httpPerm secureContext =
                       }
                     ]
     in
-
-
-    -- GET /publishing-identity (404)
-
-
+    {-
+       GET /publishing-identity (404)
+    -}
     [ awaitError "GET /publishing-identity"
-        (get httpPerm "/publishing-identity") <| \response ->
+        (get httpPerm "/publishing-identity") <|
+        \response ->
             test "404s" <| \_ ->
                 expectBadStatus 404 response
-
-
-    -- POST /publishing-identity (create)
-
-
+    {-
+       POST /publishing-identity (create)
+    -}
     , awaitError "POST /publishing-identity with no session token"
-        (doPost { sessionToken = Nothing, name = "my-publishing-identity" }) <| \response ->
+        (doPost { sessionToken = Nothing, name = "my-publishing-identity" }) <|
+        \response ->
             test "Responds with 400 error" <| \_ ->
                 expectBadStatus 400 response
-
     , awaitError "POST /publishing-identity with empty session token"
-        (doPost { sessionToken = Just "", name = "my-publishing-identity" }) <| \response ->
+        (doPost { sessionToken = Just "", name = "my-publishing-identity" }) <|
+        \response ->
             test "Responds with 400 error" <| \_ ->
                 expectBadStatus 400 response
-
     , awaitError "POST /publishing-identity with bad session token"
-        (doPost { sessionToken = Just "nope!", name = "my-publishing-identity" }) <| \response ->
+        (doPost { sessionToken = Just "nope!", name = "my-publishing-identity" }) <|
+        \response ->
             test "Responds with 400 error" <| \_ ->
                 expectBadStatus 400 response
-
     , await "clean publishing identity tables" cleanPublishingIdentity <| \_ ->
-      await "create a session" (createSession db secureContext)  <| \session ->
+      await "create a session" (createSession db secureContext) <| \session ->
       await "fetch session token" (fetchSessionToken session) <| \token ->
       await "POST /publishing-identity with valid session token"
-        (doPost { sessionToken = Just token, name = "my-publishing-identity" }) <| \response ->
+        (doPost { sessionToken = Just token, name = "my-publishing-identity" }) <|
+        \response ->
             concat
                 [ test "Responds with 200" <| \_ ->
                     Expect.equal 200 response.statusCode
-
                 , test "Responds with the created identity as json" <| \_ ->
                     expectJson
                         (Json.Decode.field "name" Json.Decode.string)
                         "my-publishing-identity"
                         response.data
-
                 , await "find created publishing identity"
-                    ( PublishingIdentity.get db
+                    (PublishingIdentity.get db
                         { userId = session.user.id
                         , name = "my-publishing-identity"
                         }
-                    ) <| \publishingIdentity ->
+                    ) <|
+                    \publishingIdentity ->
                         test "Creates publishing identity for the user." <| \_ ->
                             { name = "my-publishing-identity"
                             , userId = session.user.id
@@ -105,9 +98,9 @@ tests db httpPerm secureContext =
                                     { name = publishingIdentity.name
                                     , userId = publishingIdentity.userId
                                     }
-
                 , awaitError "POST /publishing-identity with a duplicate name"
-                    (doPost { sessionToken = Just token, name = "my-publishing-identity" }) <| \duplicateResponse ->
+                    (doPost { sessionToken = Just token, name = "my-publishing-identity" }) <|
+                    \duplicateResponse ->
                         test "Responds with 409 conflict" <| \_ ->
                             expectBadStatus 409 duplicateResponse
                 ]

@@ -1,6 +1,5 @@
 module Postmark exposing (Configuration, send)
 
-
 import HttpClient as Http
 import Json.Encode
 import Task exposing (Task)
