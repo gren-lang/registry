@@ -18,6 +18,10 @@
       ],
       "fetch-session": [
         "./scripts/fetch-session.sh \"$@\""
+      ],
+      "ci": [
+        "devbox run test",
+        "gren-format -r --check src"
       ]
     }
   }

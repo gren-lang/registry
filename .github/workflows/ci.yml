@@ -1,4 +1,4 @@
-name: Test
+name: CI
 
 on: push
 
@@ -12,11 +12,11 @@ jobs:
       - name: Install devbox
         uses: jetify-com/devbox-install-action@v0.15.0
 
-      - name: Run tests
+      - name: Run checks
         # retry to get around "resource busy"
         # and other transient failures
         uses: nick-fields/retry@v3
         with:
           timeout_minutes: 1
           max_attempts: 3
-          command: devbox run test
+          command: devbox run ci
