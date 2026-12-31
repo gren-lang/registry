@@ -1,11 +1,10 @@
 module Email exposing
     ( Email
-    , fromString
-    , toString
     , example
     , example2
+    , fromString
+    , toString
     )
-
 
 import String.Regex as Regex
 
@@ -18,15 +17,16 @@ fromString : String -> Maybe Email
 fromString emailString =
     let
         emailRegex =
-             Regex.fromString "^.+@.+\\..+$"
-                 |> Maybe.withDefault Regex.never
+            Regex.fromString "^.+@.+\\..+$"
+                |> Maybe.withDefault Regex.never
 
         trimmed =
             String.trim emailString
-     in
-     if Regex.contains emailRegex trimmed then
-         Just (Email trimmed)
-     else
+    in
+    if Regex.contains emailRegex trimmed then
+        Just (Email trimmed)
+
+    else
         Nothing
 
 

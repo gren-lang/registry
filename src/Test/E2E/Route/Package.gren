@@ -1,7 +1,6 @@
 module Test.E2E.Route.Package exposing (tests)
 
-
-import Bytes exposing (Bytes)
+import Bytes
 import Crypto
 import Email
 import Expect
@@ -10,16 +9,15 @@ import FileSystem.Path as Path exposing (Path)
 import HttpClient
 import Json.Decode
 import PublishingIdentity
-import Session exposing (Session)
+import Session
 import Sqlite
 import Sqlite.Decode as Decode
 import Sqlite.Decode.Row as DecodeRow
 import Sqlite.Encode as Encode
 import Sqlite.Encode.Row as EncodeRow
-import Task exposing (Task)
 import Test.E2E.Helper exposing (authenticatedPostWithBytes, createSession, expectBadStatus, expectJson, get)
-import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, test)
-import User exposing (User)
+import Test.Runner.Effectful exposing (Test, await, awaitError, concat, test)
+import User
 
 
 tests :
@@ -97,17 +95,15 @@ tests { db, httpPerm, secureContext, fsPerm, packagesDirectory } =
                         DecodeRow.succeed { hash = hash, size = size }
                 }
     in
-
     -- GET /package/... (404)
-
     [ awaitError "GET /package/some-identity/some-package/1.0.0"
-        (get httpPerm "/package/some-identity/some-package/1.0.0") <| \response ->
+        (get httpPerm "/package/some-identity/some-package/1.0.0") <|
+        \response ->
             test "404s" <| \_ ->
                 expectBadStatus 404 response
-
-
-    -- AUTH
-
+    {-
+       AUTH
+    -}
     , awaitError "POST /package with no session token"
         (doPost
             { sessionToken = Nothing
@@ -116,10 +112,10 @@ tests { db, httpPerm, secureContext, fsPerm, packagesDirectory } =
             , version = "1.0.0"
             , body = bundle
             }
-        ) <| \response ->
+        ) <|
+        \response ->
             test "Responds with 400 error" <| \_ ->
                 expectBadStatus 400 response
-
     , awaitError "POST /package with bad session token"
         (doPost
             { sessionToken = Just "nope!"
@@ -128,128 +124,128 @@ tests { db, httpPerm, secureContext, fsPerm, packagesDirectory } =
             , version = "1.0.0"
             , body = bundle
             }
-        ) <| \response ->
+        ) <|
+        \response ->
             test "Responds with 400 error" <| \_ ->
                 expectBadStatus 400 response
-
-
-    -- PUBLISHING
-
+    {-
+       PUBLISHING
+    -}
     , await "clean tables" cleanTables <| \_ ->
       await "create a session" (createSession db secureContext) <| \session ->
       await "fetch session token" (fetchSessionToken session) <| \token ->
       await "create identity for user"
-        (PublishingIdentity.create db { user = session.user, name = "package-owner" }) <| \_ ->
-      await "create another user" (User.findOrCreate db Email.example2) <| \otherUser ->
-      await "create identity for other user"
-        (PublishingIdentity.create db { user = otherUser, name = "other-owner" }) <| \_ ->
-        concat
-
-            -- PERMISSIONS
-
-            [ awaitError "POST /package for identity user is not a member of"
-                (validPost token { identity = "other-owner", name = "some-package", version = "1.0.0" }) <| \response ->
-                    test "Responds with 403 error" <| \_ ->
-                        expectBadStatus 403 response
-
-            , awaitError "POST /package for identity that does not exist"
-                (validPost token { identity = "no-such-identity", name = "some-package", version = "1.0.0" }) <| \response ->
-                    test "Responds with 403 error" <| \_ ->
-                        expectBadStatus 403 response
-
-
-            -- VALIDATION
-
-            , awaitError "POST /package with invalid package name"
-                (validPost token { identity = "package-owner", name = "Bad_Name", version = "1.0.0" }) <| \response ->
-                    test "Responds with 400 error" <| \_ ->
-                        expectBadStatus 400 response
-
-            , awaitError "POST /package with invalid version"
-                (validPost token { identity = "package-owner", name = "some-package", version = "1.2" }) <| \response ->
-                    test "Responds with 400 error" <| \_ ->
-                        expectBadStatus 400 response
-
-            , awaitError "POST /package with empty body"
-                (doPost
-                    { sessionToken = Just token
-                    , identity = "package-owner"
-                    , name = "some-package"
-                    , version = "1.0.0"
-                    , body = Bytes.empty
-                    }
-                ) <| \response ->
-                    test "Responds with 400 error" <| \_ ->
-                        expectBadStatus 400 response
-
-
-            -- SUCCESS
-
-            , await "POST /package with valid bundle"
-                (validPost token { identity = "package-owner", name = "my-package", version = "1.0.0" }) <| \response ->
+        (PublishingIdentity.create db { user = session.user, name = "package-owner" }) <|
+        \_ ->
+            await "create another user" (User.findOrCreate db Email.example2) <| \otherUser ->
+            await "create identity for other user"
+                (PublishingIdentity.create db { user = otherUser, name = "other-owner" }) <|
+                \_ ->
                     concat
-                        [ test "Responds with 200" <| \_ ->
-                            Expect.equal 200 response.statusCode
-
-                        , test "Responds with the package name as json" <| \_ ->
-                            expectJson
-                                (Json.Decode.field "name" Json.Decode.string)
-                                "package-owner/my-package"
-                                response.data
-
-                        , test "Responds with the version as json" <| \_ ->
-                            expectJson
-                                (Json.Decode.field "version" Json.Decode.string)
-                                "1.0.0"
-                                response.data
-
-                        , await "read stored bundle"
-                            ( packagesDirectory
-                                |> Path.appendPosixString "package-owner"
-                                |> Path.appendPosixString "my-package"
-                                |> Path.appendPosixString "1.0.0.pkg.gz"
-                                |> FileSystem.readFile fsPerm
-                            ) <| \storedBytes ->
-                                test "Stores the bundle on disk" <| \_ ->
-                                    Expect.equal (Just bundleContent) (Bytes.toString storedBytes)
-
-                        , await "list the package directory"
-                            ( packagesDirectory
-                                |> Path.appendPosixString "package-owner"
-                                |> Path.appendPosixString "my-package"
-                                |> FileSystem.listDirectory fsPerm
-                            ) <| \entries ->
-                                test "Leaves no temporary file behind" <| \_ ->
-                                    entries
-                                        |> Array.map .path
-                                        |> Array.map Path.toPosixString
-                                        |> Array.keepIf (String.endsWith ".tmp")
-                                        |> Expect.equal []
-
-                        , await "read stored version row"
-                            (storedVersion
-                                { identity = "package-owner"
-                                , name = "my-package"
+                        {-
+                           PERMISSIONS
+                        -}
+                        [ awaitError "POST /package for identity user is not a member of"
+                            (validPost token { identity = "other-owner", name = "some-package", version = "1.0.0" }) <|
+                            \response ->
+                                test "Responds with 403 error" <| \_ ->
+                                    expectBadStatus 403 response
+                        , awaitError "POST /package for identity that does not exist"
+                            (validPost token { identity = "no-such-identity", name = "some-package", version = "1.0.0" }) <|
+                            \response ->
+                                test "Responds with 403 error" <| \_ ->
+                                    expectBadStatus 403 response
+                        {-
+                           VALIDATION
+                        -}
+                        , awaitError "POST /package with invalid package name"
+                            (validPost token { identity = "package-owner", name = "Bad_Name", version = "1.0.0" }) <|
+                            \response ->
+                                test "Responds with 400 error" <| \_ ->
+                                    expectBadStatus 400 response
+                        , awaitError "POST /package with invalid version"
+                            (validPost token { identity = "package-owner", name = "some-package", version = "1.2" }) <|
+                            \response ->
+                                test "Responds with 400 error" <| \_ ->
+                                    expectBadStatus 400 response
+                        , awaitError "POST /package with empty body"
+                            (doPost
+                                { sessionToken = Just token
+                                , identity = "package-owner"
+                                , name = "some-package"
                                 , version = "1.0.0"
+                                , body = Bytes.empty
                                 }
-                            ) <| \stored ->
+                            ) <|
+                            \response ->
+                                test "Responds with 400 error" <| \_ ->
+                                    expectBadStatus 400 response
+                        {-
+                           SUCCESS
+                        -}
+                        , await "POST /package with valid bundle"
+                            (validPost token { identity = "package-owner", name = "my-package", version = "1.0.0" }) <|
+                            \response ->
                                 concat
-                                    [ test "Records the sha256 of the bundle" <| \_ ->
-                                        Expect.equal bundleHash stored.hash
-
-                                    , test "Records the size of the bundle" <| \_ ->
-                                        Expect.equal (Bytes.length bundle) stored.size
+                                    [ test "Responds with 200" <| \_ ->
+                                        Expect.equal 200 response.statusCode
+                                    , test "Responds with the package name as json" <| \_ ->
+                                        expectJson
+                                            (Json.Decode.field "name" Json.Decode.string)
+                                            "package-owner/my-package"
+                                            response.data
+                                    , test "Responds with the version as json" <| \_ ->
+                                        expectJson
+                                            (Json.Decode.field "version" Json.Decode.string)
+                                            "1.0.0"
+                                            response.data
+                                    , await "read stored bundle"
+                                        (packagesDirectory
+                                            |> Path.appendPosixString "package-owner"
+                                            |> Path.appendPosixString "my-package"
+                                            |> Path.appendPosixString "1.0.0.pkg.gz"
+                                            |> FileSystem.readFile fsPerm
+                                        ) <|
+                                        \storedBytes ->
+                                            test "Stores the bundle on disk" <| \_ ->
+                                                Expect.equal (Just bundleContent) (Bytes.toString storedBytes)
+                                    , await "list the package directory"
+                                        (packagesDirectory
+                                            |> Path.appendPosixString "package-owner"
+                                            |> Path.appendPosixString "my-package"
+                                            |> FileSystem.listDirectory fsPerm
+                                        ) <|
+                                        \entries ->
+                                            test "Leaves no temporary file behind" <| \_ ->
+                                                entries
+                                                    |> Array.map .path
+                                                    |> Array.map Path.toPosixString
+                                                    |> Array.keepIf (String.endsWith ".tmp")
+                                                    |> Expect.equal []
+                                    , await "read stored version row"
+                                        (storedVersion
+                                            { identity = "package-owner"
+                                            , name = "my-package"
+                                            , version = "1.0.0"
+                                            }
+                                        ) <|
+                                        \stored ->
+                                            concat
+                                                [ test "Records the sha256 of the bundle" <| \_ ->
+                                                    Expect.equal bundleHash stored.hash
+                                                , test "Records the size of the bundle" <| \_ ->
+                                                    Expect.equal (Bytes.length bundle) stored.size
+                                                ]
+                                    , awaitError "POST /package with duplicate version"
+                                        (validPost token { identity = "package-owner", name = "my-package", version = "1.0.0" }) <|
+                                        \duplicateResponse ->
+                                            test "Responds with 409 conflict" <| \_ ->
+                                                expectBadStatus 409 duplicateResponse
+                                    , await "POST /package with a new version"
+                                        (validPost token { identity = "package-owner", name = "my-package", version = "1.0.1" }) <|
+                                        \newVersionResponse ->
+                                            test "Responds with 200 for a new version" <| \_ ->
+                                                Expect.equal 200 newVersionResponse.statusCode
                                     ]
-
-                        , awaitError "POST /package with duplicate version"
-                            (validPost token { identity = "package-owner", name = "my-package", version = "1.0.0" }) <| \duplicateResponse ->
-                                test "Responds with 409 conflict" <| \_ ->
-                                    expectBadStatus 409 duplicateResponse
-
-                        , await "POST /package with a new version"
-                            (validPost token { identity = "package-owner", name = "my-package", version = "1.0.1" }) <| \newVersionResponse ->
-                                test "Responds with 200 for a new version" <| \_ ->
-                                    Expect.equal 200 newVersionResponse.statusCode
                         ]
-            ]
     ]

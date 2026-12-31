@@ -2,7 +2,6 @@ module Route.Package exposing
     ( publish
     )
 
-
 import Bytes exposing (Bytes)
 import Compiler.PackageName as PackageName exposing (PackageName)
 import Crypto
@@ -130,31 +129,29 @@ publishVersion config target =
             Crypto.digest config.secureContext Crypto.Sha256 config.body
                 |> Task.map (Bytes.toHexString { padding = False })
     in
-    getIdentity
-        |> Task.andThen
-            (\identity ->
-                Task.await hashBody <| \hash ->
-                Task.await (Crypto.randomUuidV4 config.secureContext) <| \tempName ->
-                    storeVersion config 
-                        { target = target 
-                        , identity = identity
-                        , hash = hash
-                        , tempName = tempName 
-                        }
-            )
+    Task.await getIdentity <| \identity ->
+    Task.await hashBody <| \hash ->
+    Task.await (Crypto.randomUuidV4 config.secureContext) <| \tempName ->
+        storeVersion config
+            { target = target
+            , identity = identity
+            , hash = hash
+            , tempName = tempName
+            }
 
 
 {-| Store bundle on disk and write the version row to db.
 -}
 storeVersion :
-    Config ->
-    { target : Target
-    , identity : PublishingIdentity
-    , hash : String
-    , tempName : String 
-    } -> 
-    Task Error Package
-storeVersion config { target, identity , hash, tempName } =
+    Config
+    ->
+        { target : Target
+        , identity : PublishingIdentity
+        , hash : String
+        , tempName : String
+        }
+    -> Task Error Package
+storeVersion config { target, identity, hash, tempName } =
     let
         directory =
             bundleDirectory target identity
@@ -197,7 +194,6 @@ storeVersion config { target, identity , hash, tempName } =
 
         -- Clean-up tasks ignore their own errors
         -- so they can pass through the original error.
-
         removeTempBundle =
             FileSystem.remove config.fsPermission { recursive = False } tempPath
                 |> Task.map (\_ -> {})
@@ -277,9 +273,9 @@ publishFailed config target error =
         DbError e ->
             let
                 errorMsg =
-                    "Database error publishing package: " ++
-                    -- TODO: probably only want to expose this locally?
-                    Sqlite.errorToString e
+                    "Database error publishing package: "
+                        ++ -- TODO: probably only want to expose this locally?
+                           Sqlite.errorToString e
             in
             config.response
                 |> Route.log (Log.Error errorMsg)
@@ -290,9 +286,9 @@ publishFailed config target error =
         WriteError e ->
             let
                 errorMsg =
-                    "Failed to store package bundle: " ++
-                    -- TODO: probably only want to expose this locally?
-                    FileSystem.errorToString e
+                    "Failed to store package bundle: "
+                        ++ -- TODO: probably only want to expose this locally?
+                           FileSystem.errorToString e
             in
             config.response
                 |> Route.log (Log.Error errorMsg)

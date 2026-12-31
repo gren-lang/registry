@@ -17,14 +17,29 @@ type Level
 timestamp : Time.Posix -> String
 timestamp posix =
     let
-        zone = Time.utc
-        year = Time.toYear zone posix
-        month = Time.toMonth zone posix |> monthToInt
-        day = Time.toDay zone posix
-        hour = Time.toHour zone posix
-        minute = Time.toMinute zone posix
-        second = Time.toSecond zone posix
-        millis = Time.toMillis zone posix
+        zone =
+            Time.utc
+
+        year =
+            Time.toYear zone posix
+
+        month =
+            Time.toMonth zone posix |> monthToInt
+
+        day =
+            Time.toDay zone posix
+
+        hour =
+            Time.toHour zone posix
+
+        minute =
+            Time.toMinute zone posix
+
+        second =
+            Time.toSecond zone posix
+
+        millis =
+            Time.toMillis zone posix
     in
     pad 4 year
         ++ "-"
@@ -53,15 +68,38 @@ pad width n =
 monthToInt : Time.Month -> Int
 monthToInt month =
     when month is
-        Time.Jan -> 1
-        Time.Feb -> 2
-        Time.Mar -> 3
-        Time.Apr -> 4
-        Time.May -> 5
-        Time.Jun -> 6
-        Time.Jul -> 7
-        Time.Aug -> 8
-        Time.Sep -> 9
-        Time.Oct -> 10
-        Time.Nov -> 11
-        Time.Dec -> 12
+        Time.Jan ->
+            1
+
+        Time.Feb ->
+            2
+
+        Time.Mar ->
+            3
+
+        Time.Apr ->
+            4
+
+        Time.May ->
+            5
+
+        Time.Jun ->
+            6
+
+        Time.Jul ->
+            7
+
+        Time.Aug ->
+            8
+
+        Time.Sep ->
+            9
+
+        Time.Oct ->
+            10
+
+        Time.Nov ->
+            11
+
+        Time.Dec ->
+            12

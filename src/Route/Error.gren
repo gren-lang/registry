@@ -1,9 +1,8 @@
-module Route.Error exposing 
-    ( notFound
-    , invalidRequestData
+module Route.Error exposing
+    ( invalidRequestData
+    , notFound
     , serverError
     )
-
 
 import Log
 import Route
@@ -33,4 +32,3 @@ serverError response message =
         |> Route.setStatus 500
         |> Route.setBody message
         |> Task.succeed
-

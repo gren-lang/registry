@@ -1,11 +1,9 @@
 module Test.Unit exposing (tests)
 
-import Expect
-import Test exposing (Test, describe, test)
+import Test exposing (Test, describe)
 import Test.Unit.Email as Email
 
 
 tests : Array Test
 tests =
-    [ describe "Email tests" Email.tests
-    ]
+    [ describe "Email tests" Email.tests ]

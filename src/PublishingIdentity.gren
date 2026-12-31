@@ -4,7 +4,6 @@ module PublishingIdentity exposing
     , get
     )
 
-
 import Sqlite
 import Sqlite.Decode as Decode
 import Sqlite.Decode.Row as DecodeRow
@@ -34,9 +33,7 @@ create db { user, name } =
                     INSERT INTO publishing_identity (name)
                     VALUES (:name)
                     """
-                , parameters =
-                    [ EncodeRow.column "name" (Encode.string name)
-                    ]
+                , parameters = [ EncodeRow.column "name" (Encode.string name) ]
                 }
 
         getIdentityId =
@@ -46,9 +43,7 @@ create db { user, name } =
                     SELECT id FROM publishing_identity
                     WHERE name = :name
                     """
-                , parameters =
-                    [ EncodeRow.column "name" (Encode.string name)
-                    ]
+                , parameters = [ EncodeRow.column "name" (Encode.string name) ]
                 , rowDecoder = DecodeRow.column "id" Decode.int DecodeRow.succeed
                 }
 
@@ -67,15 +62,17 @@ create db { user, name } =
     in
     insertIdentity
         |> Task.andThen (\_ -> getIdentityId)
-        |> Task.andThen (\identityId ->
-            insertUserLink identityId
-                |> Task.map (\_ ->
-                    { id = identityId
-                    , userId = user.id
-                    , name = name
-                    }
-                )
-        )
+        |> Task.andThen
+            (\identityId ->
+                insertUserLink identityId
+                    |> Task.map
+                        (\_ ->
+                            { id = identityId
+                            , userId = user.id
+                            , name = name
+                            }
+                        )
+            )
 
 
 get :

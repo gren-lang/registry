@@ -1,19 +1,18 @@
 module Test.E2E.Session exposing (tests)
 
-
 import Crypto
-import Sqlite
-import Sqlite.Encode as Encode
-import Sqlite.Encode.Row as EncodeRow
-import Sqlite.Decode as Decode
-import Sqlite.Decode.Row as DecodeRow
 import Email
 import Expect
 import Fuzz
 import Session
-import Task exposing (Task)
-import Test.Runner.Effectful exposing (Test, await, awaitError, concat, describe, fuzz, test)
-import User exposing (User)
+import Sqlite
+import Sqlite.Decode as Decode
+import Sqlite.Decode.Row as DecodeRow
+import Sqlite.Encode as Encode
+import Sqlite.Encode.Row as EncodeRow
+import Task
+import Test.Runner.Effectful exposing (Test, await, concat, fuzz, test)
+import User
 
 
 tests : Sqlite.Database -> Crypto.SecureContext -> Array Test
@@ -25,7 +24,7 @@ tests db secureContext =
         createTestSessions user =
             Task.sequence <|
                 Array.initialize sessionSampleSize 0 <| \_ ->
-                    Session.create 
+                    Session.create
                         { db = db
                         , user = user
                         , secureContext = secureContext
@@ -48,7 +47,6 @@ tests db secureContext =
         concat
             [ test "Session.create is successful" <| \_ ->
                 Expect.equal (newSessionCount - origSessionCount) sessionSampleSize
-
             , fuzz (Fuzz.oneOfValues ambiguousChars) "emailConfirmationCode is 8 unambiguous characters" <| \ambiguousChar ->
                 sessions
                     |> Array.map .emailConfirmationCode

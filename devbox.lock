@@ -128,6 +128,10 @@
     "github:NixOS/nixpkgs/nixpkgs-unstable": {
       "resolved": "github:NixOS/nixpkgs/3549532663732bfd89993204d40543e9edaec4f2?lastModified=1742272065&narHash=sha256-ud8vcSzJsZ%2FCK%2Br8%2Fv0lyf4yUntVmDq6Z0A41ODfWbE%3D"
     },
+    "github:gilramir/gren-format": {
+      "last_modified": "2026-11-02T02:41:53Z",
+      "resolved": "github:gilramir/gren-format/f4e7f4d200768cd5450f3552cd9a8ed1fc746590?lastModified=1793587313&narHash=sha256-VitDIHSYeq15Y5IlHDGkm4QF8MoLngkqFLiR8S0Py4Y%3D"
+    },
     "gren@0.6.6": {
       "last_modified": "2026-06-27T07:37:20Z",
       "resolved": "github:NixOS/nixpkgs/3d46470bb3030020f7e1361f33514854f5bfa86d#gren",

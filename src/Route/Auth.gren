@@ -3,7 +3,6 @@ module Route.Auth exposing
     , withUser
     )
 
-
 import Dict exposing (Dict)
 import Json.Encode
 import Log
@@ -30,6 +29,7 @@ getSessionToken headers =
                         |> String.dropFirst 7
                         |> String.trim
                         |> Just
+
                 else
                     Nothing
             )

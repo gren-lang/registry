@@ -3,11 +3,10 @@ module Route exposing
     , initResponse
     , log
     , respond
-    , setStatus
     , setBody
     , setHeader
+    , setStatus
     )
-
 
 import Bytes exposing (Bytes)
 import HttpServer.Response as HttpResponse
@@ -17,8 +16,8 @@ import Stream.Log
 import Task
 
 
-type Response =
-    Response
+type Response
+    = Response
         { log : Array Log.Level
         , response : HttpResponse.Response
         }
@@ -78,12 +77,15 @@ respond :
     , stderr : Stream.Writable Bytes
     }
     -> Cmd msg
-respond { response = (Response res), stdout = stdout, stderr = stderr } =
+respond { response = Response res, stdout = stdout, stderr = stderr } =
     let
         writeLog level =
             when level is
-                Info string -> Stream.Log.line stdout string
-                Error string -> Stream.Log.line stderr string
+                Info string ->
+                    Stream.Log.line stdout string
+
+                Error string ->
+                    Stream.Log.line stderr string
 
         sendLogs =
             res.log
@@ -95,4 +97,3 @@ respond { response = (Response res), stdout = stdout, stderr = stderr } =
         [ sendLogs
         , HttpResponse.send res.response
         ]
-            

@@ -6,7 +6,7 @@ import Dict
 import FileSystem
 import FileSystem.Path as Path
 import HttpClient
-import HttpServer exposing (Request, ServerError(..), Method(..))
+import HttpServer exposing (Method(..), Request, ServerError(..))
 import HttpServer.Response as Response exposing (Response)
 import Init
 import Log
@@ -24,7 +24,6 @@ import Stream
 import Task exposing (Task)
 import Time
 import Url
-import User exposing (User)
 
 
 main : Program Model Msg
@@ -143,7 +142,7 @@ update msg model =
             when result is
                 Ok server ->
                     { model = { model | server = Just server }
-                    , command = 
+                    , command =
                         "Server started: http://" ++ serverConfig.host ++ ":" ++ String.fromInt serverConfig.port_
                             |> print model.stdout
                             |> Task.execute
@@ -151,7 +150,7 @@ update msg model =
 
                 Err (ServerError { code, message }) ->
                     { model = model
-                    , command = 
+                    , command =
                         "Server failed to start: " ++ code ++ "\n" ++ message
                             |> print model.stderr
                             |> Task.execute
@@ -189,7 +188,7 @@ update msg model =
                             |> Task.map (\_ -> Node.exitWithCode 1)
                             |> Task.executeCmd
                     }
-                            
+
         GotRequest { request, response } ->
             { model = model
             , command =
@@ -203,27 +202,45 @@ update msg model =
         ResponseReady response ->
             { model = model
             , command =
-                Route.respond 
+                Route.respond
                     { response = response
                     , stdout = model.stdout
                     , stderr = model.stderr
                     }
             }
 
+
 logRequest : Request -> Route.Response -> Task Never Route.Response
 logRequest request response =
     let
         method =
             when request.method is
-                GET -> "GET"
-                HEAD -> "HEAD"
-                POST -> "POST"
-                PUT -> "PUT"
-                DELETE -> "DELETE"
-                CONNECT -> "CONNECT"
-                TRACE -> "TRACE"
-                PATCH -> "PATCH"
-                UNKNOWN str -> "UNKNOWN (" ++ str ++ ")"
+                GET ->
+                    "GET"
+
+                HEAD ->
+                    "HEAD"
+
+                POST ->
+                    "POST"
+
+                PUT ->
+                    "PUT"
+
+                DELETE ->
+                    "DELETE"
+
+                CONNECT ->
+                    "CONNECT"
+
+                TRACE ->
+                    "TRACE"
+
+                PATCH ->
+                    "PATCH"
+
+                UNKNOWN str ->
+                    "UNKNOWN (" ++ str ++ ")"
 
         url =
             method ++ " " ++ Url.toString request.url
@@ -256,11 +273,7 @@ route model request response =
             }
     in
     when config is
-        
-
         -- CHECK SERVER PRE-REQS
-
-
         { secureContext = Nothing } ->
             Route.Error.serverError response "Missing secure context."
 
@@ -275,11 +288,7 @@ route model request response =
 
         { postmark = Just postmark, secureContext = Just secureContext, db = Just db, packagesDirectory = Just packagesDirectory } ->
             when { method = request.method, path = path } is
-
-                
                 -- SESSION ROUTES
-
-
                 { method = POST, path = [ "session" ] } ->
                     Route.Session.create
                         { db = db
@@ -297,48 +306,43 @@ route model request response =
                         , response = response
                         }
 
-
                 -- PUBLISHING IDENTITY ROUTES
-
-
                 { method = POST, path = [ "publishing-identity" ] } ->
                     Route.Auth.withUser
                         { db = db
                         , headers = request.headers
                         , response = response
-                        } <| \user ->
-                    Route.PublishingIdentity.create
-                        { db = db
-                        , user = user
-                        , body = request.body
-                        , response = response
-                        }
-
+                        } <|
+                        \user ->
+                            Route.PublishingIdentity.create
+                                { db = db
+                                , user = user
+                                , body = request.body
+                                , response = response
+                                }
 
                 -- PACKAGE ROUTES
-
-
                 { method = POST, path = [ "package", identityName, packageName, version ] } ->
                     Route.Auth.withUser
                         { db = db
                         , headers = request.headers
                         , response = response
-                        } <| \user ->
-                    Route.Package.publish
-                        { db = db
-                        , fsPermission = model.fsPermission
-                        , secureContext = secureContext
-                        , packagesDirectory = packagesDirectory
-                        , user = user
-                        , name = identityName ++ "/" ++ packageName
-                        , version = version
-                        , body = request.body
-                        , response = response
-                        }
+                        } <|
+                        \user ->
+                            Route.Package.publish
+                                { db = db
+                                , fsPermission = model.fsPermission
+                                , secureContext = secureContext
+                                , packagesDirectory = packagesDirectory
+                                , user = user
+                                , name = identityName ++ "/" ++ packageName
+                                , version = version
+                                , body = request.body
+                                , response = response
+                                }
 
                 _ ->
                     Route.Error.notFound response
-
 
 
 print : Stream.Writable Bytes -> String -> Task Never {}
@@ -355,9 +359,8 @@ subscriptions : Model -> Sub Msg
 subscriptions model =
     when model.server is
         Just server ->
-            HttpServer.onRequest server <| \req res -> 
+            HttpServer.onRequest server <| \req res ->
                 GotRequest { request = req, response = res }
 
         Nothing ->
             Sub.none
-
