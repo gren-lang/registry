@@ -5,7 +5,8 @@
     "gren@0.6.6",
     "curl@latest",
     "jq@latest",
-    "sqlite@latest"
+    "sqlite@latest",
+    "github:gilramir/gren-format"
   ],
   "shell": {
     "init_hook": [],
